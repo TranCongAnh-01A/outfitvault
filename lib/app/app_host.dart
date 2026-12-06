@@ -60,21 +60,32 @@ class AppHostState extends State<AppHost> implements DatasetSwitcher {
     super.initState();
     _activeId = widget.initialDatasetId;
     _open(widget.initialDatasetId, notice: null)
-        .then<void>((_) {
-          // Leftover snapshots / unexported ZIPs from an earlier run can be
-          // tens of MB; nothing else is running yet at start-up.
-          unawaited(
-            _backup?.cleanTemporaryFiles().then<void>(
-                  (_) {},
-                  onError: (Object _) {},
-                ) ??
-                Future<void>.value(),
-          );
-        })
+        .then<void>((_) => unawaited(cleanTemporaryFilesAtStart()))
         .catchError((Object _) {
           if (mounted) setState(() => _failed = true);
         });
   }
+
+  /// Leftover snapshots / unexported ZIPs from an earlier run can be tens of
+  /// MB. Holds the shared mutex so a backup or restore started in the same
+  /// moment cannot have its own temp files removed; when one already runs it
+  /// skips (that operation cleans up itself). Errors are ignored.
+  @visibleForTesting
+  Future<void> cleanTemporaryFilesAtStart() async {
+    final backup = _backup;
+    if (backup == null || !_mutex.tryAcquire()) return;
+    try {
+      await backup.cleanTemporaryFiles();
+    } on Object {
+      // Best effort: a file that cannot be removed now goes next time.
+    } finally {
+      _mutex.release();
+    }
+  }
+
+  /// The mutex shared by backup and restore (tests check it is not left held).
+  @visibleForTesting
+  OperationMutex get mutex => _mutex;
 
   Future<void> _open(String id, {required String? notice}) async {
     final s = await openServices(widget.paths, id, _gc);

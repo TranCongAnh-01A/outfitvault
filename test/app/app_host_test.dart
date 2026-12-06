@@ -160,6 +160,24 @@ void main() {
     await pumpHost(t);
     await frames(t, 5);
     expect(File(p.join(paths.exportTmpDir, 'stale.zip')).existsSync(), isFalse);
+    // The clean-up held the shared lock and gave it back.
+    expect(host(t).mutex.isHeld, isFalse);
+    await finish(t);
+  });
+
+  testWidgets('start-up clean-up skips while a backup or restore runs', (
+    t,
+  ) async {
+    await pumpHost(t);
+    final mutex = host(t).mutex;
+    // Simulate an operation already holding the lock, then a leftover file.
+    expect(mutex.tryAcquire(), isTrue);
+    final stale = File(p.join(paths.exportTmpDir, 'in_use.zip'));
+    await t.runAsync(() async => stale.writeAsBytes([1]));
+    expect(await run(t, () => host(t).cleanTemporaryFilesAtStart()), isNull);
+    expect(stale.existsSync(), isTrue);
+    expect(mutex.isHeld, isTrue);
+    mutex.release();
     await finish(t);
   });
 }
