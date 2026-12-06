@@ -3,7 +3,7 @@
 > File này là **mục lục trung tâm**, giúp AI (và người mới) nắm nhanh toàn bộ cấu trúc tài liệu của dự án.
 > ⚠️ File nằm trong danh sách file tên cố định (WORKING_RULES 1.3) — **luôn ghi đè/cập nhật trực tiếp**, không đính kèm ngày tháng.
 
-**Cập nhật lần cuối:** 2026-12-06 17:10
+**Cập nhật lần cuối:** 2026-12-06 17:40
 
 ---
 
@@ -15,10 +15,14 @@
 | Rule cục bộ | Rule riêng, ưu tiên cao nhất | [./LOCAL_RULE.md](./LOCAL_RULE.md) |
 | Onboarding | Tài liệu cho thành viên mới | [./ONBOARDING.md](./ONBOARDING.md) |
 
-## 2. Rule Con theo Module (docs/local_instructions/rules/)
-| File | Phạm vi áp dụng | Link |
+## 2. Rule Con theo Module
+> Dự án dùng `CLAUDE.md` trong từng thư mục module (`lib/features/<feature>/CLAUDE.md`, `lib/core/<phần>/CLAUDE.md`) thay cho `local_instructions/rules/`. Các file này được tạo khi module được làm.
+
+| File | Phạm vi áp dụng | Trạng thái |
 |---|---|---|
-| _(ví dụ)_ `auth_rule.md` | Quy tắc riêng cho module xác thực | [./local_instructions/rules/auth_rule.md](./local_instructions/rules/auth_rule.md) |
+| `CLAUDE.md` (gốc repo) | Cả dự án: lệnh chạy/test/build, bản đồ thư mục | Phiên 0 tạo |
+| `lib/core/database/CLAUDE.md` | Schema, migration, trigger | Phiên A tạo |
+| `lib/features/backup/CLAUDE.md` | Sao lưu/khôi phục | Phiên D tạo |
 
 ## 3. Tài liệu có ngày (không ghi đè)
 | File | Ngày tạo | Ghi chú | Link |

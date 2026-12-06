@@ -2,62 +2,152 @@
 
 > ⚠️ File nằm trong danh sách file tên cố định (WORKING_RULES 1.3) — **luôn ghi đè/cập nhật trực tiếp**, không đính kèm ngày tháng.
 
-**Cập nhật lần cuối:** 2026-12-06 17:10
+**Cập nhật lần cuối:** 2026-12-06 17:40
 
 ---
 
 ## 1. Tổng quan Dự án
-- **Tên dự án:** OutfitVault
+- **Tên dự án:** OutfitVault — Personal Outfit Wishlist & Wardrobe
 - **Thư mục:** `D:\04.Project_me\outfitvault`
-- **Mục tiêu chính:** App Android local-first lưu bộ phối đồ (ảnh mẫu) với món đồ dùng chung, link mua, trạng thái Muốn mua/Đã đặt/Đã có; sao lưu bằng file ZIP lên Drive do người dùng tự chọn. Đặc tả: [spec](./spec/outfitvault_spec_20261206.md)
-- **Đối tượng người dùng:** Chủ dự án; sau một tuần dùng thật thì chia APK cho dưới 10 người bạn
-- **Trạng thái hiện tại:** Đã phân tích kế hoạch ([analysis](./plan/outfitvault_analysis_20261206.md)); chưa có code; tiếp theo là Phiên 0 Setup
+- **Mục tiêu chính:** Lưu ảnh cảm hứng, ghi nhớ cách phối đồ và quản lý món muốn mua. **Outfit (bộ phối đồ)** là trung tâm: mỗi bộ có một ảnh mẫu, các Slot (áo ngoài, quần, giày...) và mỗi Slot gắn một món (Product) có ảnh và link mua. Một món dùng được trong nhiều Outfit; khi đánh dấu đã có, mọi Outfit chứa món đó đều cập nhật. Đặc tả đầy đủ: [spec](./spec/outfitvault_spec_20261206.md).
+- **Mục tiêu sản phẩm:**
+  - Nhớ cách phối, không chỉ lưu sản phẩm rời rạc.
+  - Từ ảnh mẫu mở nhanh từng món và link mua.
+  - Ít thao tác: tên, giá, màu, size, ghi chú đều không bắt buộc.
+  - Biết món nào đã có, tránh mua trùng, biết bộ nào đã sẵn sàng để mặc (Ready to Wear).
+  - Chạy offline, không cần tài khoản.
+  - Đổi điện thoại vẫn khôi phục được từ file sao lưu trên Drive.
+- **Đối tượng người dùng:** Chủ dự án. Sau một tuần dùng thật, chia APK cho nhóm nhỏ bạn bè (dưới 10 người, không phải lập trình viên). Mỗi máy là một bộ dữ liệu riêng, không chia sẻ hay đồng bộ giữa người dùng.
+- **Phân phối:** APK Android ký release, phát thủ công (GitHub Releases riêng tư hoặc link Drive) kèm SHA-256 và ghi chú thay đổi. Không cần Play Store.
+- **Trạng thái hiện tại:** Đã phân tích kế hoạch ([analysis](./plan/outfitvault_analysis_20261206.md)). **Phiên 0 (Setup) đang chạy** trên `main`. Chưa có tính năng nào.
+
+### 1.1. Thuật ngữ
+| Thuật ngữ | Nghĩa |
+|---|---|
+| Outfit | Một bộ phối đồ được lưu |
+| Ảnh mẫu | Ảnh tổng thể truyền cảm hứng; ảnh có `position = 0` là ảnh bìa |
+| Product | Một món/biến thể cụ thể trong thư viện dùng chung (khác màu/size = Product khác) |
+| Slot | Vị trí cần có trong Outfit; mặc định bắt buộc, 0 hoặc 1 Product chính (MVP) |
+| Wishlist / Wardrobe | Query trên Product: `purchase_status` = wishlist/ordered hoặc owned |
+| Backup | File ZIP chụp dữ liệu tại một thời điểm, không phải đồng bộ hai chiều |
+| Dataset | Thư mục dữ liệu đang hoạt động (DB + media); restore luôn tạo dataset mới |
+| data_revision | Số tăng ở mọi lần ghi nghiệp vụ (bằng trigger), dùng để biết có thay đổi chưa sao lưu |
 
 ## 2. Tech Stack
 | Tầng | Công nghệ | Phiên bản | Ghi chú |
 |---|---|---|---|
-| App | Flutter stable + Dart, Material 3, chỉ Android | pin ở Phiên 0 | [ADR 0001](./adr/0001-stack.md) |
+| App | Flutter stable + Dart, Material 3 tùy biến, chỉ Android (iOS ngoài MVP) | pin ở Phiên 0 | [ADR 0001](./adr/0001-stack.md) |
 | State / điều hướng | flutter_riverpod, go_router | pin ở Phiên 0 | |
-| Database | drift + sqlite3 (VACUUM INTO), drift_dev | pin ở Phiên 0 | local-first, trigger data_revision |
-| Native | Kotlin MethodChannel (SAF, Share Intent) | — | |
-| Backend / DevOps | Không backend; GitHub Actions CI; APK phát tay | — | |
+| Database | drift + sqlite3 (cần `VACUUM INTO`), build_runner, drift_dev (schema dump, test migration) | pin ở Phiên 0 | |
+| Lưu trữ / ảnh | path_provider, path, image_picker (Photo Picker), image (nén, EXIF) | pin ở Phiên 0 | image_cropper chỉ khi cắt ảnh vào MVP |
+| Khác | url_launcher, uuid, crypto (SHA-256), archive (ZIP streaming), shared_preferences (chỉ theme/UI) | pin ở Phiên 0 | |
+| Native | Kotlin MethodChannel: `DocumentBridge` (SAF, 2 hàm copy streaming), `ShareIntentBridge` | — | |
+| Test | flutter_test, integration_test, test thủ công trên máy thật | — | |
+| Backend / DevOps | Không backend, không Firebase. GitHub Actions CI (format, analyze, test, build) | — | |
+
+**Môi trường máy dev:** Flutter tại `C:\src\flutter`, Android SDK, Java đã có; có điện thoại Android thật để test qua USB.
 
 ## 3. Kiến trúc Tổng quan
-- **Mô hình kiến trúc:** Local-first, feature-first (`lib/core/` + `lib/features/<feature>/`), Riverpod controllers → repositories → Drift/ảnh local
-- **Sơ đồ luồng chính** *(khuyến khích dùng Mermaid)*:
+- **Mô hình kiến trúc:** Local-first, feature-first, phân lớp tinh gọn: Widgets → Riverpod controllers → use case/repository → Drift/SQLite + kho ảnh local. Chỉ tạo lớp `domain/ data/ presentation/` trong feature khi thật sự cần. Wishlist/Wardrobe là query, không có bảng riêng.
+- **Nguồn sự thật:** DB local là nguồn duy nhất. Drive chỉ chứa file ZIP tĩnh do người dùng xuất. Không polling, không đồng bộ, không gọi mạng cho CRUD.
+- **Sơ đồ luồng chính:**
 ```mermaid
-flowchart LR
-    A[Client] --> B[API Gateway]
-    B --> C[Service Layer]
-    C --> D[(Database)]
+flowchart TD
+ UI[Flutter Screens / Widgets] --> VM[Riverpod Controllers]
+ VM --> UC[Use Cases]
+ UC --> RP[Repository Interfaces]
+ RP --> SQL[Drift / SQLite]
+ RP --> IMG[Local Image Store]
+ UC --> B[Backup Service]
+ B --> SNAP[VACUUM INTO + ZIP + SHA-256]
+ B --> SAF[Android SAF qua DocumentBridge]
+ SAF --> LOC[File local]
+ SAF --> DR[Google Drive nếu có trong picker]
+ UI --> URL[url_launcher]
+ URL --> SHOP[Trình duyệt / app mua hàng]
 ```
+- **Bộ nhớ riêng của app:**
+```
+app-private/
+├── control/            active_dataset.json, operation_journal.json
+├── datasets/<id>/      database/outfitvault.sqlite, media/<uuid>.*, export_marker.json, restore_info.json
+├── cache/thumbnails/   tạo lại được, không sao lưu
+├── staging/            import ảnh, restore
+└── export_tmp/         snapshot + ZIP tạm
+```
+- **Sao lưu:** `VACUUM INTO` (không khóa ghi) + tạm dừng GC media + operation mutex → ZIP (manifest + SQLite DEFLATE + media STORE) → người dùng chọn nơi lưu qua `ACTION_CREATE_DOCUMENT`. Marker export chỉ ghi khi stream đích đóng thành công, theo revision của snapshot.
+- **Khôi phục:** chỉ Replace (không gộp). Chọn ZIP → staging → kiểm tra manifest/hash/schema/archive → giải nén vào dataset mới → preview → xác nhận → journal → đổi `active_dataset.json` atomic → rollback nếu lỗi hoặc app bị kill.
+- **Database (MVP):** outfits, media_assets, outfit_images, products, product_images, product_links, outfit_slots, slot_options, categories, app_settings, dataset_meta. Chi tiết cột/ràng buộc ở mục 7 của spec và mục 3 của bản phân tích.
 
 ## 4. Ràng buộc Kỹ thuật & Nghiệp vụ
-- Ràng buộc kỹ thuật: ...
-- **Git/GitHub (2026-12-06):** có git; remote `https://github.com/TranCongAnh-01A/outfitvault.git` (private); nhánh mặc định `main`. Các phiên song song/lớn sẽ có nhánh riêng `feat/<khu-vực>` theo bản phân tích.
-- Ràng buộc nghiệp vụ: ...
-- Các quy định đặc thù (pháp lý, bảo mật ngành, v.v.): ...
+- **Ràng buộc kỹ thuật:**
+  - Offline hoàn toàn cho CRUD/tìm kiếm/xem ảnh. Manifest release **không có quyền INTERNET**; tắt Android Auto Backup (`allowBackup=false` + data extraction rules).
+  - Không xin `MANAGE_EXTERNAL_STORAGE` hay quyền đọc toàn bộ ảnh; dùng Photo Picker và SAF.
+  - UUID TEXT làm khóa; tiền VND là INTEGER; thời gian UTC epoch ms; `NULL` cho giá chưa biết (không dùng 0 hay chuỗi rỗng).
+  - `PRAGMA foreign_keys=ON` mỗi connection; mọi đường ghi (UI, share, nhân bản, import) qua cùng validation + transaction.
+  - Đường dẫn media lưu tương đối; file media bất biến, tên UUID; import ghi file xong mới commit DB.
+  - data_revision tăng bằng **trigger SQLite**, không tăng tay trong repository.
+  - Tìm kiếm không dấu qua cột `search_key` (NFD, bỏ dấu, **map đ→d thủ công**); không nối SQL từ input.
+  - Ảnh: JPEG nhỏ giữ nguyên bytes (bỏ GPS), JPEG lớn resize 2048px 85–90%, PNG chụp màn hình không ép sang JPEG.
+  - Xử lý ảnh/ZIP ngoài UI isolate; không giữ toàn bộ archive trong RAM.
+  - Không khóa phiên bản thư viện vào số chưa kiểm tra; pin bằng `pubspec.lock`. Không SDK quảng cáo, telemetry, AI.
+- **Ràng buộc nghiệp vụ:**
+  - MVP: 1 ảnh/Outfit; 1 ảnh + 1 link/Product; 1 món chính/Slot. Product phải có ít nhất ảnh hoặc link.
+  - Chi phí chỉ dùng `reference_price_vnd`, khử trùng theo Product ID, tính cả món đã ẩn; giá đã mua hiển thị riêng.
+  - Tiến độ = Slot bắt buộc có món owned / tổng Slot bắt buộc; không có Slot bắt buộc thì hiện `Chưa thiết lập món bắt buộc`.
+  - `purchase_status` (wishlist/ordered/owned) độc lập với `is_archived` (ẩn).
+  - Quick Add không tự tạo Product hay mở URL khi nhận share; chống lưu trùng bằng `draftId`.
+  - Chỉ tạo bảng/màn hình P1/P2 khi bắt đầu tính năng đó (có migration).
+- **Quy định đặc thù (quyền riêng tư, chính sách):**
+  - Không dùng Drive REST API/appDataFolder (điều khoản Drive API); chỉ export/import do người dùng chủ động qua SAF.
+  - Không analytics, không gửi ảnh ra ngoài, không lưu credential Google. Không log nội dung ảnh, link, ghi chú.
+  - Backup ZIP không mã hóa: người dùng giữ trong Drive riêng tư.
+  - Thông báo lỗi cho người không phải lập trình viên: nói chuyện gì xảy ra, dữ liệu có an toàn không, cần làm gì (NFR-11).
+  - Không theo dõi/nhận diện người trong ảnh, không đánh giá ngoại hình.
+- **Git/GitHub (2026-12-06):** có git; remote `https://github.com/TranCongAnh-01A/outfitvault.git` (private); nhánh mặc định `main`. Các phiên song song/lớn dùng nhánh `feat/<khu-vực>` theo bản phân tích.
+- **Định danh app:** applicationId `io.github.tranconganh01a.outfitvault` (không đổi sau khi phát hành); minSdk 26. Keystore release do người dùng tự tạo và cất 2 bản; không commit keystore, `key.properties`, mật khẩu.
 
 ## 5. Quy ước Đặt tên & Cấu trúc Thư mục
+- Giao diện tiếng Việt; tên entity trong mã nguồn tiếng Anh (Outfit, Product, Slot...).
+- Dart: file `snake_case.dart`, class `PascalCase`, theo `flutter_lints`. Tên bảng/cột DB `snake_case`.
+- Nhánh: `feat/<khu-vực>`; commit `<loại>: <mô tả tiếng Việt>`.
 ```
-project-root/
-├── src/ (hoặc lib/)
-├── docs/
-├── tests/
-└── ...
+outfitvault/
+├── CLAUDE.md  README.md  analysis_options.yaml  pubspec.yaml  pubspec.lock
+├── .claude/settings.json  .githooks/  .github/workflows/ci.yml
+├── android/app/src/main/kotlin/io/github/tranconganh01a/outfitvault/
+│   ├── MainActivity.kt  DocumentBridge.kt  ShareIntentBridge.kt
+├── lib/
+│   ├── main.dart
+│   ├── app/        app.dart, router.dart, bootstrap.dart, theme/
+│   ├── core/       database/, storage/, platform/, errors/, utils/, widgets/
+│   └── features/   outfits/, products/, wishlist/, wardrobe/, search/, settings/, quick_add/, backup/
+├── drift_schemas/  schema dump theo version
+├── test/  integration_test/
+└── docs/
 ```
+Ai được sửa thư mục nào: xem mục 3 của [bản phân tích](./plan/outfitvault_analysis_20261206.md).
 
 ## 6. Danh sách Module/Tính năng Chính
-| Module | Mô tả | Phiên | Trạng thái |
-|---|---|---|---|
-| Foundation (M01) | Scaffold, công cụ kiểm tra, CI | 0 | Chưa làm |
-| Lớp dữ liệu (M01) | Drift schema, ảnh, dataset, GC, DocumentBridge | A | Chưa làm |
-| Outfits/Products/Slots (M02–M04) | CRUD, dùng chung món | B | Chưa làm |
-| Wishlist/Wardrobe, tìm kiếm, Settings (M05, M06, M15) | Sở hữu, chi phí, search không dấu | B | Chưa làm |
-| Quick Add (M08) | Share intent text/plain | C | Chưa làm |
-| Backup & Restore (M07) | ZIP, SAF, restore, recovery | D | Chưa làm |
-| Phát hành MVP | Kiểm chứng, APK release, README | E | Chưa làm |
+| Module | Mô tả | Ưu tiên | Phiên | Trạng thái |
+|---|---|---|---|---|
+| Foundation (M01) | Scaffold, công cụ kiểm tra, CI | P0 | 0 | Đang làm |
+| Lớp dữ liệu (M01) | Drift schema, ảnh, dataset, GC, DocumentBridge, PoC snapshot | P0 | A | Chưa làm |
+| Outfits / Product Library / Slots (M02–M04) | CRUD, dùng chung món, tạo bản sao biến thể | P0 | B | Chưa làm |
+| Wishlist/Wardrobe (M05) | Sở hữu, ẩn, chi phí, tiến độ | P0 | B | Chưa làm |
+| Tìm kiếm cơ bản (M06) | search_key không dấu, lọc danh mục/trạng thái | P0 | B | Chưa làm |
+| Settings (M15) | Theme, phiên bản app/schema, dung lượng | P0 | B | Chưa làm |
+| Quick Add bằng link (M08) | Share intent text/plain, chống lưu trùng | P0 | C | Chưa làm |
+| Backup & Restore (M07) | ZIP, SAF, restore, journal, recovery | P0 | D | Chưa làm |
+| Phát hành MVP | Kiểm chứng, APK release, README | P0 | E | Chưa làm |
+| M09–M13, M17 | Alternatives, Hotspots, Mix & Match, trùng lặp, lịch sử giá, Collections/Tags | P1 | sau tuần dùng thật | Chưa làm |
+| M14, M16 | Collage, bảng màu, app lock | P2 | khi có nhu cầu | Chưa làm |
+
+**Mốc:** PR-02 (Phiên A) có bản thử export/restore. PR-08 (Phiên E) là APK MVP. Sau đó dùng thật một tuần, rồi chia cho 1–2 người bạn có máy khác hãng.
 
 ## 7. Liên kết Liên quan
 - Xem thêm tại [Bản đồ tài liệu](./INDEX.md)
 - Rule cục bộ: [./LOCAL_RULE.md](./LOCAL_RULE.md)
+- Đặc tả: [./spec/outfitvault_spec_20261206.md](./spec/outfitvault_spec_20261206.md)
+- Phân tích & phiên: [./plan/outfitvault_analysis_20261206.md](./plan/outfitvault_analysis_20261206.md)
+- Quyết định stack: [./adr/0001-stack.md](./adr/0001-stack.md)
