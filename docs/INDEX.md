@@ -3,7 +3,7 @@
 > File này là **mục lục trung tâm**, giúp AI (và người mới) nắm nhanh toàn bộ cấu trúc tài liệu của dự án.
 > ⚠️ File nằm trong danh sách file tên cố định (WORKING_RULES 1.3) — **luôn ghi đè/cập nhật trực tiếp**, không đính kèm ngày tháng.
 
-**Cập nhật lần cuối:** 2026-12-06 19:30
+**Cập nhật lần cuối:** 2026-12-06 20:35
 
 ---
 
@@ -25,7 +25,7 @@
 | `CLAUDE.md` (gốc repo) | Cả dự án: lệnh chạy/test/build, bản đồ thư mục | Đã có |
 | `lib/core/database/CLAUDE.md` | Schema, migration, trigger | Đã có |
 | `lib/core/storage/CLAUDE.md` | Media, thumbnail, GC, dataset | Đã có |
-| `lib/features/backup/CLAUDE.md` | Sao lưu/khôi phục | Phiên D tạo |
+| `lib/features/backup/CLAUDE.md` | Sao lưu/khôi phục | Đã có |
 
 ## 3. Tài liệu có ngày (không ghi đè)
 | File | Ngày tạo | Ghi chú | Link |
@@ -35,6 +35,8 @@
 | `adr/0001-stack.md` | 2026-12-06 | Chọn Flutter + Riverpod + Drift | [./adr/0001-stack.md](./adr/0001-stack.md) |
 | `log_20261206_phien0.md` | 2026-12-06 | Nhật ký Phiên 0 Setup | [./log/log_20261206_phien0.md](./log/log_20261206_phien0.md) |
 | `log_20261206_phienA.md` | 2026-12-06 | Nhật ký Phiên A (A1–A3), kết quả `VACUUM INTO`, PoC | [./log/log_20261206_phienA.md](./log/log_20261206_phienA.md) |
+| `log_20261206_phienD.md` | 2026-12-06 | Nhật ký Phiên D (D1–D3): backup, restore, recovery, thử kill | [./log/log_20261206_phienD.md](./log/log_20261206_phienD.md) |
+| `outfitvault_ghep-backup_impl_20261206.md` | 2026-12-06 | Kế hoạch triển khai: ghép backup vào app (bootstrap, đổi dataset, recovery) | [./plan/outfitvault_ghep-backup_impl_20261206.md](./plan/outfitvault_ghep-backup_impl_20261206.md) |
 | `log_20261206_phienB.md` | 2026-12-06 | Nhật ký Phiên B (B1) + ảnh màn hình | [./log/log_20261206_phienB.md](./log/log_20261206_phienB.md) |
 
 ## 4. Cấu trúc Thư mục Tổng quan
@@ -55,12 +57,14 @@ docs/
 │   ├── log_20261206_phien0.md
 │   ├── log_20261206_phienA.md
 │   ├── log_20261206_phienB.md
+│   ├── log_20261206_phienD.md
 │   ├── screens_phienB/
 │   └── TEMPLATE_log_YYYYMMDD.md
 ├── misc/                   # Tài liệu khác
 │   └── TEMPLATE_file.md
 ├── plan/                   # Kế hoạch, phân tích, kế hoạch triển khai
 │   ├── outfitvault_analysis_20261206.md
+│   ├── outfitvault_ghep-backup_impl_20261206.md
 │   ├── TEMPLATE_analysis.md
 │   ├── TEMPLATE_impl.md
 │   └── TEMPLATE_plan.md

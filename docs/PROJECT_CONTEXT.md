@@ -2,7 +2,7 @@
 
 > ⚠️ File nằm trong danh sách file tên cố định (WORKING_RULES 1.3) — **luôn ghi đè/cập nhật trực tiếp**, không đính kèm ngày tháng.
 
-**Cập nhật lần cuối:** 2026-12-06 19:30
+**Cập nhật lần cuối:** 2026-12-06 20:35
 
 ---
 
@@ -19,7 +19,7 @@
   - Đổi điện thoại vẫn khôi phục được từ file sao lưu trên Drive.
 - **Đối tượng người dùng:** Chủ dự án. Sau một tuần dùng thật, chia APK cho nhóm nhỏ bạn bè (dưới 10 người, không phải lập trình viên). Mỗi máy là một bộ dữ liệu riêng, không chia sẻ hay đồng bộ giữa người dùng.
 - **Phân phối:** APK Android ký release, phát thủ công (GitHub Releases riêng tư hoặc link Drive) kèm SHA-256 và ghi chú thay đổi. Không cần Play Store.
-- **Trạng thái hiện tại:** Phiên 0, Phiên A (lớp dữ liệu) và Phase B1 (khung app) đã gộp vào `main` (2026-12-06): 91 test pass, `VACUUM INTO` đã chứng minh trên emulator. Tiếp theo: B2–B3 (Phiên B) song song với Phiên D (Backup). Còn treo: thử trên điện thoại thật (Drive trong picker, xoá ảnh gốc).
+- **Trạng thái hiện tại:** Đã gộp vào `main` (2026-12-06): Phiên 0, A (lớp dữ liệu), B (B1–B3 + T47), D (Backup & Restore D1–D3, đã qua Opus review). 231 test pass. **Chưa nối backup vào app thật** (bootstrap, đổi dataset, recovery khi khởi động): kế hoạch [ghép backup](./plan/outfitvault_ghep-backup_impl_20261206.md). Sau đó: Phiên C (Quick Add), thử trên điện thoại thật, rồi Phiên E. Còn treo: thử máy thật (Drive trong picker, T15), đo UX-01.
 
 ### 1.1. Thuật ngữ
 | Thuật ngữ | Nghĩa |
@@ -133,12 +133,12 @@ Ai được sửa thư mục nào: xem mục 3 của [bản phân tích](./plan/
 |---|---|---|---|---|
 | Foundation (M01) | Scaffold, công cụ kiểm tra, CI, hook | P0 | 0 | Xong |
 | Lớp dữ liệu (M01) | Drift schema, ảnh, dataset, GC, DocumentBridge, PoC snapshot | P0 | A | Xong (còn thử máy thật) |
-| Outfits / Product Library / Slots (M02–M04) | CRUD, dùng chung món, tạo bản sao biến thể | P0 | B | B1 khung app xong; B2 tiếp theo |
-| Wishlist/Wardrobe (M05) | Sở hữu, ẩn, chi phí, tiến độ | P0 | B | Chưa làm |
-| Tìm kiếm cơ bản (M06) | search_key không dấu, lọc danh mục/trạng thái | P0 | B | Chưa làm |
-| Settings (M15) | Theme, phiên bản app/schema, dung lượng | P0 | B | Chưa làm |
+| Outfits / Product Library / Slots (M02–M04) | CRUD, dùng chung món, tạo bản sao biến thể | P0 | B | Xong (chờ thử tay trên máy) |
+| Wishlist/Wardrobe (M05) | Sở hữu, ẩn, chi phí, tiến độ, giá đã mua | P0 | B | Xong |
+| Tìm kiếm cơ bản (M06) | search_key không dấu, lọc danh mục/trạng thái | P0 | B | Xong |
+| Settings (M15) | Theme, phiên bản app/schema, dung lượng | P0 | B | Xong |
 | Quick Add bằng link (M08) | Share intent text/plain, chống lưu trùng | P0 | C | Chưa làm |
-| Backup & Restore (M07) | ZIP, SAF, restore, journal, recovery | P0 | D | Chưa làm |
+| Backup & Restore (M07) | ZIP, SAF, restore, journal, recovery | P0 | D | Xong, chờ ghép vào app (kế hoạch ghép) |
 | Phát hành MVP | Kiểm chứng, APK release, README | P0 | E | Chưa làm |
 | M09–M13, M17 | Alternatives, Hotspots, Mix & Match, trùng lặp, lịch sử giá, Collections/Tags | P1 | sau tuần dùng thật | Chưa làm |
 | M14, M16 | Collage, bảng màu, app lock | P2 | khi có nhu cầu | Chưa làm |
