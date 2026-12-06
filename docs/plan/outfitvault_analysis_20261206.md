@@ -109,14 +109,14 @@ outfitvault/
 
 #### 📍 Phase 0.1: Khởi tạo dự án và lớp an toàn
 - **Việc:**
-  - [ ] `flutter doctor`; ghi lại phiên bản Flutter/Dart/AGP/JDK và có thiết bị/emulator không.
-  - [ ] `flutter create --org io.github.tranconganh01a --project-name outfitvault --platforms android .` ngay tại thư mục gốc (giữ `docs/`). Đặt minSdk = 26.
-  - [ ] Thêm dependency MVP (mục 3) với phiên bản ổn định mới nhất trên pub.dev; `flutter pub get`.
-  - [ ] `flutter_lints` + `analysis_options.yaml`, `.editorconfig`, `.githooks/pre-commit`, `.claude/settings.json` (PostToolUse format/analyze), `.github/workflows/ci.yml`.
-  - [ ] Bổ sung `.gitignore`: `.claude/skills/`, `.claude/gateguard.local.json`, `.claude/worktrees/`, `drift` generated nếu cần.
-  - [ ] Manifest: `allowBackup="false"` + data extraction rules loại trừ toàn bộ; manifest main không có INTERNET.
-  - [ ] Một smoke test pass; `flutter analyze`, `flutter test`, `flutter build apk --debug` đều xanh.
-  - [ ] Viết `CLAUDE.md` gốc, `docs/ARCHITECTURE.md`, `docs/outfitvault_setup.md` từ những gì đã thật sự có.
+  - [x] ✅ `flutter doctor`; ghi lại phiên bản Flutter/Dart/AGP/JDK và có thiết bị/emulator không.
+  - [x] ✅ `flutter create --org io.github.tranconganh01a --project-name outfitvault --platforms android .` ngay tại thư mục gốc (giữ `docs/`). Đặt minSdk = 26.
+  - [x] ✅ Thêm dependency MVP (mục 3) với phiên bản ổn định mới nhất trên pub.dev; `flutter pub get`.
+  - [~] ⚠️ (thiếu `.claude/settings.json` và `git config core.hooksPath`, bị chặn quyền; các file còn lại xong) `flutter_lints` + `analysis_options.yaml`, `.editorconfig`, `.githooks/pre-commit`, `.claude/settings.json` (PostToolUse format/analyze), `.github/workflows/ci.yml`.
+  - [x] ✅ Bổ sung `.gitignore`: `.claude/skills/`, `.claude/gateguard.local.json`, `.claude/worktrees/`, `drift` generated nếu cần.
+  - [x] ✅ Manifest: `allowBackup="false"` + data extraction rules loại trừ toàn bộ; manifest main không có INTERNET.
+  - [x] ✅ Một smoke test pass; `flutter analyze`, `flutter test`, `flutter build apk --debug` đều xanh.
+  - [x] ✅ Viết `CLAUDE.md` gốc, `docs/ARCHITECTURE.md`, `docs/outfitvault_setup.md` từ những gì đã thật sự có.
 - **Xong khi (kiểm tra được):** analyze/test/build debug đều pass; app mặc định chạy được trên emulator hoặc máy thật (có ảnh chụp hoặc output); CI file có sẵn; commit đầu trên `main`.
 
 ### Phiên A: Lớp dữ liệu (nhánh `feat/data`) — PR-02

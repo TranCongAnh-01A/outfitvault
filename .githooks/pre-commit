@@ -1,0 +1,9 @@
+#!/bin/sh
+# Chặn commit nếu code Dart chưa format hoặc analyze báo lỗi.
+if ! command -v dart >/dev/null 2>&1; then
+  [ -d /c/src/flutter/bin ] && PATH="/c/src/flutter/bin:$PATH"
+fi
+command -v dart >/dev/null 2>&1 || { echo "pre-commit: không tìm thấy dart trong PATH"; exit 1; }
+
+dart format --output=none --set-exit-if-changed lib test || { echo "pre-commit: code chưa format. Chạy: dart format lib test"; exit 1; }
+flutter analyze --no-pub || { echo "pre-commit: flutter analyze báo lỗi"; exit 1; }
