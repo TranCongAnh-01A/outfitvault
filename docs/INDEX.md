@@ -39,6 +39,7 @@
 | `outfitvault_ghep-backup_impl_20261206.md` | 2026-12-06 | Kế hoạch triển khai: ghép backup vào app (bootstrap, đổi dataset, recovery) | [./plan/outfitvault_ghep-backup_impl_20261206.md](./plan/outfitvault_ghep-backup_impl_20261206.md) |
 | `log_20261206_ghep-backup.md` | 2026-12-06 | Nhật ký ghép backup vào app + 12 ảnh luồng thử | [./log/log_20261206_ghep-backup.md](./log/log_20261206_ghep-backup.md) |
 | `log_20261206_phienB.md` | 2026-12-06 | Nhật ký Phiên B (B1) + ảnh màn hình | [./log/log_20261206_phienB.md](./log/log_20261206_phienB.md) |
+| `log_20261207_phienC.md` | 2026-12-07 | Nhật ký Phiên C (Quick Add) + 7 ảnh luồng chia sẻ | [./log/log_20261207_phienC.md](./log/log_20261207_phienC.md) |
 
 ## 4. Cấu trúc Thư mục Tổng quan
 > 💡 **Quy hoạch tài liệu:** mỗi loại tài liệu có thư mục riêng (xem `WORKING_RULES.md` mục 1.1).
@@ -60,7 +61,9 @@ docs/
 │   ├── log_20261206_ghep-backup.md
 │   ├── log_20261206_phienB.md
 │   ├── log_20261206_phienD.md
+│   ├── log_20261207_phienC.md
 │   ├── screens_phienB/
+│   ├── screens_phienC/
 │   └── TEMPLATE_log_YYYYMMDD.md
 ├── misc/                   # Tài liệu khác
 │   └── TEMPLATE_file.md

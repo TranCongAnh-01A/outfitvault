@@ -2,7 +2,7 @@
 
 > ⚠️ File nằm trong danh sách file tên cố định (WORKING_RULES 1.3) — **luôn ghi đè/cập nhật trực tiếp**, không đính kèm ngày tháng.
 
-**Cập nhật lần cuối:** 2026-12-07 00:00
+**Cập nhật lần cuối:** 2026-12-07 10:00
 
 ---
 
@@ -19,7 +19,7 @@
   - Đổi điện thoại vẫn khôi phục được từ file sao lưu trên Drive.
 - **Đối tượng người dùng:** Chủ dự án. Sau một tuần dùng thật, chia APK cho nhóm nhỏ bạn bè (dưới 10 người, không phải lập trình viên). Mỗi máy là một bộ dữ liệu riêng, không chia sẻ hay đồng bộ giữa người dùng.
 - **Phân phối:** APK Android ký release, phát thủ công (GitHub Releases riêng tư hoặc link Drive) kèm SHA-256 và ghi chú thay đổi. Không cần Play Store.
-- **Trạng thái hiện tại:** Trên `main` (2026-12-07): Phiên 0, A, B (B1–B3 + T47), D (Backup & Restore, Opus đã review) và bước ghép backup vào app (`AppHost`, recovery khi khởi động). 242 test pass; luồng tạo bộ đồ → xuất ZIP → khôi phục đã chạy trên emulator. Tiếp theo: Phiên C (Quick Add), rồi Phiên E (kiểm chứng, phát hành). Còn treo: thử điện thoại thật (Drive trong picker, T15), đo UX-01, màn hình lỗi khi mở lại dataset cũ cũng thất bại (để Phiên E).
+- **Trạng thái hiện tại:** Trên `main` (2026-12-07): Phiên 0, A, B (B1–B3 + T47), D (Backup & Restore, Opus đã review), bước ghép backup vào app (`AppHost`, recovery khi khởi động) và Phiên C (Quick Add: nhận link chia sẻ, form `/quick-add`, chống lưu trùng bằng `draftId`). Toàn bộ P0 đã có code; 257 test pass; các luồng chính đã chạy trên emulator. Tiếp theo: Phiên E (kiểm chứng, phát hành APK). Còn treo: thử điện thoại thật (Drive trong picker, T15, chia sẻ từ Chrome/Shopee thật), đo UX-01/02/03, màn hình lỗi khi mở lại dataset cũ cũng thất bại (để Phiên E).
 
 ### 1.1. Thuật ngữ
 | Thuật ngữ | Nghĩa |
@@ -137,7 +137,7 @@ Ai được sửa thư mục nào: xem mục 3 của [bản phân tích](./plan/
 | Wishlist/Wardrobe (M05) | Sở hữu, ẩn, chi phí, tiến độ, giá đã mua | P0 | B | Xong |
 | Tìm kiếm cơ bản (M06) | search_key không dấu, lọc danh mục/trạng thái | P0 | B | Xong |
 | Settings (M15) | Theme, phiên bản app/schema, dung lượng | P0 | B | Xong |
-| Quick Add bằng link (M08) | Share intent text/plain, chống lưu trùng | P0 | C | Chưa làm |
+| Quick Add bằng link (M08) | Share intent text/plain, chống lưu trùng | P0 | C | Xong (emulator), chờ thử máy thật |
 | Backup & Restore (M07) | ZIP, SAF, restore, journal, recovery | P0 | D | Xong, đã ghép vào app |
 | Phát hành MVP | Kiểm chứng, APK release, README | P0 | E | Chưa làm |
 | M09–M13, M17 | Alternatives, Hotspots, Mix & Match, trùng lặp, lịch sử giá, Collections/Tags | P1 | sau tuần dùng thật | Chưa làm |
