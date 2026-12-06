@@ -3,7 +3,7 @@
 > File này là **mục lục trung tâm**, giúp AI (và người mới) nắm nhanh toàn bộ cấu trúc tài liệu của dự án.
 > ⚠️ File nằm trong danh sách file tên cố định (WORKING_RULES 1.3) — **luôn ghi đè/cập nhật trực tiếp**, không đính kèm ngày tháng.
 
-**Cập nhật lần cuối:** 2026-12-06 16:43
+**Cập nhật lần cuối:** 2026-12-06 17:10
 
 ---
 
@@ -20,15 +20,19 @@
 |---|---|---|
 | _(ví dụ)_ `auth_rule.md` | Quy tắc riêng cho module xác thực | [./local_instructions/rules/auth_rule.md](./local_instructions/rules/auth_rule.md) |
 
-## 3. Tài liệu Kiểm toán / Báo cáo (có ngày tháng, không ghi đè)
+## 3. Tài liệu có ngày (không ghi đè)
 | File | Ngày tạo | Ghi chú | Link |
 |---|---|---|---|
-| _(ví dụ)_ `[ten_du_an]_audit_20260712.md` | 2026-07-12 | Audit toàn diện lần đầu | [./ten_du_an_audit_20260712.md](./ten_du_an_audit_20260712.md) |
+| `outfitvault_spec_20261206.md` | 2026-12-06 | Đặc tả + kế hoạch của người dùng (bản 1.2, Claude chỉ đọc) | [./spec/outfitvault_spec_20261206.md](./spec/outfitvault_spec_20261206.md) |
+| `outfitvault_analysis_20261206.md` | 2026-12-06 | Phân tích kế hoạch: phiên 0, A–E, phase, nhánh | [./plan/outfitvault_analysis_20261206.md](./plan/outfitvault_analysis_20261206.md) |
+| `adr/0001-stack.md` | 2026-12-06 | Chọn Flutter + Riverpod + Drift | [./adr/0001-stack.md](./adr/0001-stack.md) |
 
 ## 4. Cấu trúc Thư mục Tổng quan
 > 💡 **Quy hoạch tài liệu:** mỗi loại tài liệu có thư mục riêng (xem `WORKING_RULES.md` mục 1.1).
 ```
 docs/
+├── adr/                    # Quyết định kiến trúc (ADR)
+│   └── 0001-stack.md
 ├── audit/                  # Báo cáo kiểm toán bảo mật/hiệu năng
 │   └── TEMPLATE_audit_YYYYMMDD.md
 ├── explain/                # Giải thích chi tiết logic code
@@ -40,12 +44,14 @@ docs/
 ├── misc/                   # Tài liệu khác
 │   └── TEMPLATE_file.md
 ├── plan/                   # Kế hoạch, phân tích, kế hoạch triển khai
+│   ├── outfitvault_analysis_20261206.md
 │   ├── TEMPLATE_analysis.md
 │   ├── TEMPLATE_impl.md
 │   └── TEMPLATE_plan.md
 ├── review/                 # Báo cáo code review
 │   └── TEMPLATE_review.md
 ├── spec/                   # Đặc tả do người dùng viết (Claude chỉ đọc)
+│   ├── outfitvault_spec_20261206.md
 │   └── TEMPLATE_spec.md
 ├── INDEX.md                # [CORE] Bản đồ tài liệu
 ├── LOCAL_RULE.md           # [CORE] Quy tắc riêng của dự án
