@@ -2,7 +2,7 @@
 
 > ⚠️ File nằm trong danh sách file tên cố định (WORKING_RULES 1.3) — **luôn ghi đè/cập nhật trực tiếp**, không đính kèm ngày tháng.
 
-**Cập nhật lần cuối:** 2026-12-06 17:50
+**Cập nhật lần cuối:** 2026-12-06 19:30
 
 ---
 
@@ -19,7 +19,7 @@
   - Đổi điện thoại vẫn khôi phục được từ file sao lưu trên Drive.
 - **Đối tượng người dùng:** Chủ dự án. Sau một tuần dùng thật, chia APK cho nhóm nhỏ bạn bè (dưới 10 người, không phải lập trình viên). Mỗi máy là một bộ dữ liệu riêng, không chia sẻ hay đồng bộ giữa người dùng.
 - **Phân phối:** APK Android ký release, phát thủ công (GitHub Releases riêng tư hoặc link Drive) kèm SHA-256 và ghi chú thay đổi. Không cần Play Store.
-- **Trạng thái hiện tại:** Đã phân tích kế hoạch ([analysis](./plan/outfitvault_analysis_20261206.md)). **Phiên 0 (Setup) đã xong** (commit `79c69f9`): app Flutter khởi tạo, analyze/test/build debug xanh, chạy được trên emulator. Chưa có tính năng nào. Tiếp theo: Phiên A (`feat/data`) song song với Phiên B phase B1 (`feat/app`).
+- **Trạng thái hiện tại:** Phiên 0, Phiên A (lớp dữ liệu) và Phase B1 (khung app) đã gộp vào `main` (2026-12-06): 91 test pass, `VACUUM INTO` đã chứng minh trên emulator. Tiếp theo: B2–B3 (Phiên B) song song với Phiên D (Backup). Còn treo: thử trên điện thoại thật (Drive trong picker, xoá ảnh gốc).
 
 ### 1.1. Thuật ngữ
 | Thuật ngữ | Nghĩa |
@@ -38,7 +38,7 @@
 |---|---|---|---|
 | App | Flutter stable + Dart, Material 3 tùy biến, chỉ Android (iOS ngoài MVP) | Flutter 3.41.6, Dart 3.11.4 | [ADR 0001](./adr/0001-stack.md) |
 | State / điều hướng | flutter_riverpod, go_router | flutter_riverpod 2.6.1 (3.x vướng `meta` của Flutter) | |
-| Database | drift + sqlite3 (cần `VACUUM INTO`), build_runner, drift_dev (schema dump, test migration) | drift 2.32.0, drift_dev 2.34.0, sqlite3 3.1.5 (Phiên A phải chứng minh `VACUUM INTO`) | |
+| Database | drift + sqlite3 (cần `VACUUM INTO`), build_runner, drift_dev (schema dump, test migration) | drift 2.34.0 (ghim cứng), drift_dev 2.34.0, sqlite3 3.1.5 (SQLite 3.51); `VACUUM INTO` đã chạy trên emulator | |
 | Lưu trữ / ảnh | path_provider, path, image_picker (Photo Picker), image (nén, EXIF) | xem `pubspec.lock` | image_cropper chỉ khi cắt ảnh vào MVP |
 | Khác | url_launcher, uuid, crypto (SHA-256), archive (ZIP streaming), shared_preferences (chỉ theme/UI) | xem `pubspec.lock` | |
 | Native | Kotlin MethodChannel: `DocumentBridge` (SAF, 2 hàm copy streaming), `ShareIntentBridge` | — | |
@@ -131,9 +131,9 @@ Ai được sửa thư mục nào: xem mục 3 của [bản phân tích](./plan/
 ## 6. Danh sách Module/Tính năng Chính
 | Module | Mô tả | Ưu tiên | Phiên | Trạng thái |
 |---|---|---|---|---|
-| Foundation (M01) | Scaffold, công cụ kiểm tra, CI | P0 | 0 | Xong (còn bật 2 hook) |
-| Lớp dữ liệu (M01) | Drift schema, ảnh, dataset, GC, DocumentBridge, PoC snapshot | P0 | A | Chưa làm |
-| Outfits / Product Library / Slots (M02–M04) | CRUD, dùng chung món, tạo bản sao biến thể | P0 | B | Chưa làm |
+| Foundation (M01) | Scaffold, công cụ kiểm tra, CI, hook | P0 | 0 | Xong |
+| Lớp dữ liệu (M01) | Drift schema, ảnh, dataset, GC, DocumentBridge, PoC snapshot | P0 | A | Xong (còn thử máy thật) |
+| Outfits / Product Library / Slots (M02–M04) | CRUD, dùng chung món, tạo bản sao biến thể | P0 | B | B1 khung app xong; B2 tiếp theo |
 | Wishlist/Wardrobe (M05) | Sở hữu, ẩn, chi phí, tiến độ | P0 | B | Chưa làm |
 | Tìm kiếm cơ bản (M06) | search_key không dấu, lọc danh mục/trạng thái | P0 | B | Chưa làm |
 | Settings (M15) | Theme, phiên bản app/schema, dung lượng | P0 | B | Chưa làm |
