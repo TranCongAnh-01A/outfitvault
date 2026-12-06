@@ -13,6 +13,11 @@ class AppShell extends StatelessWidget {
         title: const Text('OutfitVault'),
         actions: [
           IconButton(
+            tooltip: 'Tìm kiếm',
+            icon: const Icon(Icons.search),
+            onPressed: () => context.push('/search'),
+          ),
+          IconButton(
             tooltip: 'Cài đặt',
             icon: const Icon(Icons.settings_outlined),
             onPressed: () => context.push('/settings'),

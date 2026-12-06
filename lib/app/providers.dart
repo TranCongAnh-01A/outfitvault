@@ -7,6 +7,7 @@ import '../core/database/app_database.dart';
 import '../core/utils/photo_picker.dart';
 import '../features/outfits/data/outfit_repository.dart';
 import '../features/products/data/product_repository.dart';
+import '../features/search/data/search_repository.dart';
 import 'bootstrap.dart';
 
 /// Overridden in `main` after bootstrap (and in tests).
@@ -61,4 +62,22 @@ final thumbnailProvider = FutureProvider.family<File, String>(
 /// Full-size local file per media id (null if the row is unknown).
 final mediaFileProvider = FutureProvider.family<File?, String>(
   (ref, mediaId) => ref.watch(servicesProvider).mediaStore.fileFor(mediaId),
+);
+
+final searchRepositoryProvider = Provider<SearchRepository>((ref) {
+  final s = ref.watch(servicesProvider);
+  return SearchRepository(
+    db: s.db,
+    products: ref.watch(productRepositoryProvider),
+  );
+});
+
+final searchResultsProvider = FutureProvider.autoDispose
+    .family<SearchResults, String>(
+      (ref, query) => ref.watch(searchRepositoryProvider).search(query),
+    );
+
+/// All products including hidden ones; screens apply their own filters.
+final allProductsProvider = StreamProvider.autoDispose<List<ProductListItem>>(
+  (ref) => ref.watch(productRepositoryProvider).watchAll(includeArchived: true),
 );

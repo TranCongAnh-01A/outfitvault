@@ -166,10 +166,10 @@ outfitvault/
 
 #### 📍 Phase B3: Sở hữu, chi phí, tìm kiếm, Settings
 - **Việc:**
-  - [ ] purchase_status tách is_archived; Wishlist/Wardrobe là query; công tắc xem món ẩn.
-  - [ ] Tổng giá tham khảo/còn muốn mua/đã đặt, khử trùng Product ID, phân biệt null/0; tiến độ + Ready to Wear (T09, T11, T12, T37, T43, T47).
-  - [ ] Tìm kiếm qua search_key, lọc danh mục/trạng thái/giá đã biết, sửa tên nhanh.
-  - [ ] Settings: theme, phiên bản app + schema, dung lượng, dọn thumbnail; chừa chỗ cho mục Sao lưu (D gắn vào).
+  - [x] ✅ purchase_status tách is_archived; Wishlist/Wardrobe là query; công tắc xem món ẩn.
+  - [x] ✅ Tổng giá tham khảo/còn muốn mua/đã đặt, khử trùng Product ID, phân biệt null/0; tiến độ + Ready to Wear (T09, T11, T12, T37, T43, T47).
+  - [x] ✅ Tìm kiếm qua search_key, lọc danh mục/trạng thái/giá đã biết, sửa tên nhanh.
+  - [x] ✅ Settings: theme, phiên bản app + schema, dung lượng, dọn thumbnail; chừa chỗ cho mục Sao lưu (D gắn vào).
 - **Xong khi:** đổi sở hữu một lần thì mọi Outfit cập nhật; ẩn món không mất sở hữu; test pass. Merge `feat/app` sau khi người dùng duyệt.
 
 ### Phiên C: Quick Add (nhánh `feat/quick-add`) — PR-05 (bắt đầu sau khi B2 đã merge)

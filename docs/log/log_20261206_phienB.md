@@ -66,3 +66,29 @@
 ### Ghi chú tồn đọng
 - Thử tay trên máy thật: lưu Outfit, thêm Slot, mở link, xóa ảnh nguồn không mất ảnh.
 - Phiên D đang chạy: route backup và mục Settings `Sao lưu` do D gắn; B3 chừa chỗ.
+
+---
+
+## Phiên B3 — Sở hữu, chi phí, tìm kiếm, Settings
+
+### Tóm tắt công việc
+
+> `feat: B3 Muốn mua/Đã có, chi phí và tiến độ Outfit, tìm kiếm không dấu, Settings`
+
+- `outfits/domain/outfit_metrics.dart` (thuần, test trước): tổng giá tham khảo, còn muốn mua, đã đặt, số món chưa có giá (null ≠ 0), khử trùng Product ID, tiến độ Slot bắt buộc owned, Ready to Wear (cần ≥ 1 Slot bắt buộc). Hiển thị ở chi tiết Outfit: `Chưa thiết lập món bắt buộc` khi không có Slot bắt buộc.
+- `products/domain/product_filter.dart` + `ProductCollectionView`: tab `Muốn mua` (Tất cả/Muốn mua/Đã đặt) và `Đã có`, lọc danh mục, giá đã biết/chưa biết, công tắc `Xem món đã ẩn`, tổng `Còn muốn mua` nêu rõ phạm vi (có/không gồm món ẩn). Ẩn món (is_archived) tách khỏi trạng thái sở hữu.
+- `SearchRepository` + `/search` (icon trên AppBar): tìm Outfit theo tên, ghi chú, tên món liên quan; Product theo tên/thương hiệu/cửa hàng/ghi chú/màu, gồm cả món ẩn. So khớp trên chuỗi đã chuẩn hóa trong Dart, input không vào SQL. Sửa tên nhanh ở chi tiết Product.
+- Settings: theme, số bộ đồ/món, dung lượng ảnh, dung lượng ảnh thu nhỏ + nút dọn, phiên bản app (`app/app_info.dart`, hằng số khớp pubspec) và schema, mục `Sao lưu & khôi phục` → `/settings/backup` (màn hình do Phiên D gắn ở khối `// routes: D`; khi chưa merge D thì hiện "Không tìm thấy trang").
+
+### Kiểm tra
+- `dart format`, `flutter analyze` (No issues), `flutter test` (~130 test) xanh. Test mới: T09, T11, T12, T14, T37, T43 + lọc/tổng + tìm kiếm + luồng đổi sở hữu qua widget (Muốn mua → Đã có → ẩn/hiện).
+- **Thử tay trên emulator: chưa làm được.** Phiên D vẫn đang dùng emulator `giank_shot` với bản `.backup` (picker ảnh của họ đang mở khi tôi quay lại), nên tôi không chạm tiếp để khỏi phá luồng của họ. **UX-01 chưa đo.** Cần thử trên máy thật hoặc khi emulator rảnh: mở app, Thêm bộ đồ, chọn ảnh, Lưu (mục tiêu ~30 giây, không bắt nhập tên); luồng được thiết kế đúng 3 thao tác.
+
+### Chưa làm / lưu ý
+- T47: tổng dự kiến chỉ dùng `reference_price_vnd` (đúng); chưa có ô nhập/hiển thị `purchase_price_vnd` (giá đã mua) vì spec MVP chưa yêu cầu giao diện nhập; làm khi cần.
+- Không có `ThumbnailService.totalBytes`; Settings tự đếm thư mục thumbnails (không sửa `core/storage`).
+- Chưa có thao tác sao lưu/khôi phục trong Settings (Phiên D).
+
+### File bị ảnh hưởng
+- Tạo mới: `lib/app/app_info.dart`, `lib/features/outfits/domain/*`, `lib/features/products/domain/*`, `lib/features/products/presentation/product_collection_view.dart`, `lib/features/search/**`, `test/features/{search,outfits/outfit_metrics_test,products/product_filter_test,ownership_flow_test}*`
+- Chỉnh sửa: `lib/app/{providers,router,shell}.dart`, các màn hình wishlist/wardrobe/settings/outfit detail/product detail, `ProductRepository` (thêm `rename`), file phân tích (✅ B3)

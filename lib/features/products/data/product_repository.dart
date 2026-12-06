@@ -183,6 +183,19 @@ FROM products p''';
     });
   }
 
+  /// Quick rename from the detail screen (blank keeps the old name).
+  Future<void> rename(String id, String title) async {
+    final name = title.trim();
+    if (name.isEmpty) return;
+    await (db.update(db.products)..where((t) => t.id.equals(id))).write(
+      ProductsCompanion(
+        title: Value(name),
+        searchKey: Value(normalizeSearchKey(name)),
+        updatedAt: Value(_nowMs),
+      ),
+    );
+  }
+
   Future<void> setPurchaseStatus(String id, String status) =>
       (db.update(db.products)..where((t) => t.id.equals(id))).write(
         ProductsCompanion(

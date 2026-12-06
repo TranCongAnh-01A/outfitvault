@@ -11,6 +11,7 @@ import '../features/outfits/presentation/outfit_edit_screen.dart';
 import '../features/products/presentation/product_detail_screen.dart';
 import '../features/products/presentation/product_form_screen.dart';
 import '../features/products/presentation/product_picker_screen.dart';
+import '../features/search/presentation/search_screen.dart';
 import 'shell.dart';
 
 GoRouter createRouter() => GoRouter(
@@ -72,6 +73,7 @@ GoRouter createRouter() => GoRouter(
       path: '/products/:id/edit',
       builder: (_, s) => ProductFormScreen(productId: s.pathParameters['id']!),
     ),
+    GoRoute(path: '/search', builder: (_, _) => const SearchScreen()),
     // routes: C
     // routes: D
   ],

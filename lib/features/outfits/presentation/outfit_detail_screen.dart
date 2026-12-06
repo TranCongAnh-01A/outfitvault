@@ -10,6 +10,7 @@ import '../../../core/widgets/empty_state.dart';
 import '../../../core/widgets/feedback.dart';
 import '../../../core/widgets/media_image.dart';
 import '../data/outfit_repository.dart';
+import '../domain/outfit_metrics.dart';
 
 class OutfitDetailScreen extends ConsumerWidget {
   const OutfitDetailScreen({super.key, required this.outfitId});
@@ -87,6 +88,7 @@ class OutfitDetailScreen extends ConsumerWidget {
                 ),
               ),
             ),
+          _MetricsBlock(metrics: OutfitMetrics.fromSlots(detail.slots)),
           if (outfit.notes != null || outfit.sourceUrl != null)
             Padding(
               padding: const EdgeInsets.all(Space.l),
@@ -230,6 +232,59 @@ Future<void> pickProductForSlot(
       context,
       () =>
           ref.read(outfitRepositoryProvider).setSlotProduct(slotId, productId),
+    );
+  }
+}
+
+class _MetricsBlock extends StatelessWidget {
+  const _MetricsBlock({required this.metrics});
+
+  final OutfitMetrics metrics;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final m = metrics;
+    final lines = <String>[
+      if (m.wishlistVnd > 0) 'Còn muốn mua: ${formatVnd(m.wishlistVnd)}',
+      if (m.orderedVnd > 0) 'Đã đặt: ${formatVnd(m.orderedVnd)}',
+      if (m.totalReferenceVnd > 0 || m.unknownPriceCount > 0)
+        'Tổng giá tham khảo: ${formatVnd(m.totalReferenceVnd)}'
+            '${m.unknownPriceCount > 0 ? ' · ${m.unknownPriceCount} món chưa có giá' : ''}',
+    ];
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(Space.l, Space.l, Space.l, Space.m),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          for (final l in lines) Text(l, style: theme.textTheme.bodyMedium),
+          const SizedBox(height: Space.xs),
+          if (!m.hasRequired)
+            Text(
+              'Chưa thiết lập món bắt buộc',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            )
+          else ...[
+            Text(
+              'Đã có ${m.requiredOwned}/${m.requiredTotal} món bắt buộc',
+              style: theme.textTheme.bodyMedium,
+            ),
+            if (m.readyToWear)
+              Padding(
+                padding: const EdgeInsets.only(top: Space.s),
+                child: Chip(
+                  avatar: Icon(
+                    Icons.check_circle,
+                    color: theme.colorScheme.tertiary,
+                  ),
+                  label: const Text('Sẵn sàng để mặc'),
+                ),
+              ),
+          ],
+        ],
+      ),
     );
   }
 }

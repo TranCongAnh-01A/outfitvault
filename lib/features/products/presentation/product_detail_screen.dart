@@ -11,6 +11,58 @@ import '../../../core/widgets/empty_state.dart';
 import '../../../core/widgets/feedback.dart';
 import '../../../core/widgets/media_image.dart';
 
+Future<void> _rename(
+  BuildContext context,
+  WidgetRef ref,
+  String id,
+  String current,
+) async {
+  final name = await showDialog<String>(
+    context: context,
+    builder: (_) => _RenameDialog(initial: current),
+  );
+  if (name != null && context.mounted) {
+    await guarded(
+      context,
+      () => ref.read(productRepositoryProvider).rename(id, name),
+    );
+  }
+}
+
+class _RenameDialog extends StatefulWidget {
+  const _RenameDialog({required this.initial});
+  final String initial;
+
+  @override
+  State<_RenameDialog> createState() => _RenameDialogState();
+}
+
+class _RenameDialogState extends State<_RenameDialog> {
+  late final _c = TextEditingController(text: widget.initial);
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: const Text('Sửa tên'),
+    content: TextField(controller: _c, autofocus: true),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.pop(context),
+        child: const Text('Hủy'),
+      ),
+      FilledButton(
+        onPressed: () => Navigator.pop(context, _c.text),
+        child: const Text('Lưu'),
+      ),
+    ],
+  );
+}
+
 class ProductDetailScreen extends ConsumerWidget {
   const ProductDetailScreen({super.key, required this.productId});
 
@@ -111,7 +163,17 @@ class ProductDetailScreen extends ConsumerWidget {
               label: const Text('Thêm ảnh'),
             ),
           const SizedBox(height: Space.l),
-          Text(p.title, style: theme.textTheme.headlineSmall),
+          InkWell(
+            onTap: () => _rename(context, ref, productId, p.title),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(p.title, style: theme.textTheme.headlineSmall),
+                ),
+                const Icon(Icons.edit_outlined, size: 18),
+              ],
+            ),
+          ),
           const SizedBox(height: Space.s),
           Text(
             formatVnd(p.referencePriceVnd),
