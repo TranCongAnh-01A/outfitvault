@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- FileProvider paths for sharing a backup ZIP (Phiên D). Only this single
+     folder is exposed; nothing else under the app's private storage. -->
+<paths>
+    <files-path name="backup_share" path="export_tmp/share/" />
+</paths>

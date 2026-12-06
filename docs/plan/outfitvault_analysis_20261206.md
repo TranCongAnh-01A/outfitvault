@@ -186,11 +186,11 @@ outfitvault/
 
 #### 📍 Phase D1: Tạo bản sao lưu (PR-06)
 - **Việc:**
-  - [ ] Operation mutex + GC pause (luôn bật lại GC kể cả khi lỗi); `VACUUM INTO` qua `snapshotTo` của A; đọc revision R từ snapshot.
-  - [ ] Manifest (mục 9.3), SHA-256 streaming, ZIP `.partial` (SQLite DEFLATE, media STORE), kiểm tra rồi rename.
-  - [ ] `ACTION_CREATE_DOCUMENT` qua DocumentBridge; FileProvider + Share Sheet; `export_marker.json` chỉ ghi sau khi stream đóng thành công.
-  - [ ] Màn hình `/settings/backup` (số lượng, lần xuất gần nhất, trạng thái chưa sao lưu).
-  - [ ] Test T19–T22, T33, T41, T44, T48, T49.
+  - [x] ✅ Operation mutex + GC pause (luôn bật lại GC kể cả khi lỗi); `VACUUM INTO` qua `snapshotTo` của A; đọc revision R từ snapshot.
+  - [x] ✅ Manifest (mục 9.3), SHA-256 streaming, ZIP `.partial` (SQLite DEFLATE, media STORE), kiểm tra rồi rename.
+  - [x] ✅ `ACTION_CREATE_DOCUMENT` qua DocumentBridge; FileProvider + Share Sheet; `export_marker.json` chỉ ghi sau khi stream đóng thành công.
+  - [x] ✅ Màn hình `/settings/backup` (số lượng, lần xuất gần nhất, trạng thái chưa sao lưu).
+  - [x] ✅ Test T19, T20, T22, T33, T41, T44, T48, T49 (host + emulator); T21 (Drive thật) 🔄 chưa thử, cần điện thoại thật.
 - **Xong khi:** ZIP đủ DB/ảnh, không có temp/cache/đường dẫn tuyệt đối; hủy hoặc lỗi ghi thì không ghi marker.
 
 #### 📍 Phase D2: Khôi phục cơ bản và migration (PR-07A)
