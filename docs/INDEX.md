@@ -40,6 +40,9 @@
 | `log_20261206_ghep-backup.md` | 2026-12-06 | Nhật ký ghép backup vào app + 12 ảnh luồng thử | [./log/log_20261206_ghep-backup.md](./log/log_20261206_ghep-backup.md) |
 | `log_20261206_phienB.md` | 2026-12-06 | Nhật ký Phiên B (B1) + ảnh màn hình | [./log/log_20261206_phienB.md](./log/log_20261206_phienB.md) |
 | `log_20261207_phienC.md` | 2026-12-07 | Nhật ký Phiên C (Quick Add) + 7 ảnh luồng chia sẻ | [./log/log_20261207_phienC.md](./log/log_20261207_phienC.md) |
+| `log_20261207_phienE.md` | 2026-12-07 | Nhật ký Phiên E (kiểm chứng, phát hành) | [./log/log_20261207_phienE.md](./log/log_20261207_phienE.md) |
+| `outfitvault_mvp_review_20261207.md` | 2026-12-07 | Review MVP: bảng T01–T54, NFR, checklist máy thật, cách đo UX + 8 ảnh | [./review/outfitvault_mvp_review_20261207.md](./review/outfitvault_mvp_review_20261207.md) |
+| `ban_be_huong_dan_cai_dat.md` | 2026-12-07 | Hướng dẫn cài đặt cho bạn bè (Play Protect, SHA-256, sao lưu, chuyển máy) | [./misc/ban_be_huong_dan_cai_dat.md](./misc/ban_be_huong_dan_cai_dat.md) |
 
 ## 4. Cấu trúc Thư mục Tổng quan
 > 💡 **Quy hoạch tài liệu:** mỗi loại tài liệu có thư mục riêng (xem `WORKING_RULES.md` mục 1.1).
@@ -62,10 +65,12 @@ docs/
 │   ├── log_20261206_phienB.md
 │   ├── log_20261206_phienD.md
 │   ├── log_20261207_phienC.md
+│   ├── log_20261207_phienE.md
 │   ├── screens_phienB/
 │   ├── screens_phienC/
 │   └── TEMPLATE_log_YYYYMMDD.md
 ├── misc/                   # Tài liệu khác
+│   ├── ban_be_huong_dan_cai_dat.md
 │   └── TEMPLATE_file.md
 ├── plan/                   # Kế hoạch, phân tích, kế hoạch triển khai
 │   ├── outfitvault_analysis_20261206.md
@@ -74,6 +79,8 @@ docs/
 │   ├── TEMPLATE_impl.md
 │   └── TEMPLATE_plan.md
 ├── review/                 # Báo cáo code review
+│   ├── outfitvault_mvp_review_20261207.md
+│   ├── screens_phienE/
 │   └── TEMPLATE_review.md
 ├── spec/                   # Đặc tả do người dùng viết (Claude chỉ đọc)
 │   ├── outfitvault_spec_20261206.md
