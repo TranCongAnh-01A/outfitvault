@@ -3,7 +3,7 @@
 > File này là **mục lục trung tâm**, giúp AI (và người mới) nắm nhanh toàn bộ cấu trúc tài liệu của dự án.
 > ⚠️ File nằm trong danh sách file tên cố định (WORKING_RULES 1.3) — **luôn ghi đè/cập nhật trực tiếp**, không đính kèm ngày tháng.
 
-**Cập nhật lần cuối:** 2026-12-06 20:35
+**Cập nhật lần cuối:** 2026-12-07 00:00
 
 ---
 
@@ -37,6 +37,7 @@
 | `log_20261206_phienA.md` | 2026-12-06 | Nhật ký Phiên A (A1–A3), kết quả `VACUUM INTO`, PoC | [./log/log_20261206_phienA.md](./log/log_20261206_phienA.md) |
 | `log_20261206_phienD.md` | 2026-12-06 | Nhật ký Phiên D (D1–D3): backup, restore, recovery, thử kill | [./log/log_20261206_phienD.md](./log/log_20261206_phienD.md) |
 | `outfitvault_ghep-backup_impl_20261206.md` | 2026-12-06 | Kế hoạch triển khai: ghép backup vào app (bootstrap, đổi dataset, recovery) | [./plan/outfitvault_ghep-backup_impl_20261206.md](./plan/outfitvault_ghep-backup_impl_20261206.md) |
+| `log_20261206_ghep-backup.md` | 2026-12-06 | Nhật ký ghép backup vào app + 12 ảnh luồng thử | [./log/log_20261206_ghep-backup.md](./log/log_20261206_ghep-backup.md) |
 | `log_20261206_phienB.md` | 2026-12-06 | Nhật ký Phiên B (B1) + ảnh màn hình | [./log/log_20261206_phienB.md](./log/log_20261206_phienB.md) |
 
 ## 4. Cấu trúc Thư mục Tổng quan
@@ -56,6 +57,7 @@ docs/
 ├── log/                    # Nhật ký theo phiên
 │   ├── log_20261206_phien0.md
 │   ├── log_20261206_phienA.md
+│   ├── log_20261206_ghep-backup.md
 │   ├── log_20261206_phienB.md
 │   ├── log_20261206_phienD.md
 │   ├── screens_phienB/
