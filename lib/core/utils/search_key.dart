@@ -27,3 +27,21 @@ String normalizeSearchKey(String input) {
   }
   return out.toString().replaceAll(_spaces, ' ').trim();
 }
+
+final _nonWord = RegExp(r'[^\p{L}\p{N}]+', unicode: true);
+
+/// Words of a search query: accent-free, lower-case, punctuation dropped
+/// (`[UX] Bộ-đồ` -> `ux`, `bo`, `do`).
+List<String> searchTokens(String query) => normalizeSearchKey(
+  query,
+).replaceAll(_nonWord, ' ').split(' ').where((t) => t.isNotEmpty).toList();
+
+/// True when every token occurs in [text], in any order (UX-07). [text] is
+/// normalised here from the raw value, so it does not depend on a stored key.
+/// A token also matches across a missing space (`somi` finds `Sơ mi`).
+bool matchesSearch(String text, List<String> tokens) {
+  if (tokens.isEmpty) return false;
+  final words = normalizeSearchKey(text).replaceAll(_nonWord, ' ');
+  final joined = words.replaceAll(' ', '');
+  return tokens.every((t) => words.contains(t) || joined.contains(t));
+}

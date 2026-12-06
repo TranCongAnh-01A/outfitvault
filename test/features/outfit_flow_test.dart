@@ -31,7 +31,7 @@ void main() {
         find.widgetWithText(TextField, 'Link mua'),
         'https://www.shopee.vn/ao-khoac',
       );
-      await tester.tap(find.widgetWithText(TextButton, 'Lưu'));
+      await tester.tap(find.widgetWithText(FilledButton, 'Lưu'));
       await settleReal(tester);
 
       // Back on the detail screen, slot shows the new product.
@@ -52,7 +52,7 @@ void main() {
       find.widgetWithText(TextField, 'Link mua'),
       'javascript:alert(1)',
     );
-    await tester.tap(find.widgetWithText(TextButton, 'Lưu'));
+    await tester.tap(find.widgetWithText(FilledButton, 'Lưu'));
     await tester.pumpAndSettle();
     expect(find.textContaining('http://'), findsOneWidget);
     expect(await tester.runAsync(() => f.count('products')), 0);

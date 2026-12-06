@@ -36,7 +36,7 @@ class _ProductPickerScreenState extends ConsumerState<ProductPickerScreen> {
   @override
   Widget build(BuildContext context) {
     final products = ref.watch(productListProvider);
-    final key = normalizeSearchKey(_query);
+    final tokens = searchTokens(_query);
     return Scaffold(
       appBar: AppBar(title: const Text('Chọn món đồ')),
       floatingActionButton: FloatingActionButton.extended(
@@ -65,10 +65,10 @@ class _ProductPickerScreenState extends ConsumerState<ProductPickerScreen> {
                 message: 'Dữ liệu của bạn vẫn an toàn.',
               ),
               data: (all) {
-                final items = key.isEmpty
+                final items = tokens.isEmpty
                     ? all
                     : all
-                          .where((e) => e.product.searchKey.contains(key))
+                          .where((e) => matchesSearch(e.product.title, tokens))
                           .toList();
                 if (items.isEmpty) {
                   return EmptyState(

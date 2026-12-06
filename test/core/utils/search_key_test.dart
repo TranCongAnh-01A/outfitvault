@@ -32,4 +32,31 @@ void main() {
       expect(normalizeSearchKey(''), '');
     });
   });
+
+  group('matchesSearch (UX-07)', () {
+    bool m(String text, String q) => matchesSearch(text, searchTokens(q));
+
+    test('khớp mọi từ, không phụ thuộc thứ tự', () {
+      expect(m('Bo dau', 'dau bo'), isTrue);
+      expect(m('Bộ đậu', 'dau bo'), isTrue);
+      expect(m('Áo sơ mi trắng', 'trang ao'), isTrue);
+      expect(m('Áo sơ mi trắng', 'ao den'), isFalse);
+    });
+
+    test('bỏ dấu với tên có dấu tạo trong app', () {
+      expect(m('Đầm đen', 'dam'), isTrue);
+      expect(m('Áo sơ mi', 'ao so mi'), isTrue);
+      expect(m('ÁO SƠ MI', 'áo sơ mi'), isTrue);
+      // NFD input (some keyboards) behaves like precomposed.
+      expect(m('Ào sơ mi', 'ao so mi'), isTrue);
+    });
+
+    test('bỏ ký tự đặc biệt và cho gõ thiếu cách', () {
+      expect(m('[UX] Bo dau', 'ux bo'), isTrue);
+      expect(m('Áo sơ-mi', 'so mi'), isTrue);
+      expect(m('Áo sơ mi', 'somi'), isTrue);
+      expect(searchTokens('  [!] '), isEmpty);
+      expect(m('Áo', '  '), isFalse);
+    });
+  });
 }

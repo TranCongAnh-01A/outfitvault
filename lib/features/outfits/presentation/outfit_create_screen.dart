@@ -6,7 +6,9 @@ import 'package:go_router/go_router.dart';
 
 import '../../../app/providers.dart';
 import '../../../app/theme/app_colors.dart';
+import '../../../core/widgets/discard_guard.dart';
 import '../../../core/widgets/feedback.dart';
+import '../../../core/widgets/save_bar.dart';
 
 /// New outfit from one image; name is optional (UX-01: no typing required).
 class OutfitCreateScreen extends ConsumerStatefulWidget {
@@ -53,70 +55,78 @@ class _OutfitCreateScreenState extends ConsumerState<OutfitCreateScreen> {
     }
   }
 
+  bool get _dirty =>
+      !_saving && (_imagePath != null || _title.text.trim().isNotEmpty);
+
   @override
   Widget build(BuildContext context) {
     final path = _imagePath;
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Thêm bộ đồ'),
-        actions: [
-          TextButton(
-            onPressed: path == null || _saving ? null : _save,
-            child: const Text('Lưu'),
-          ),
-        ],
-      ),
-      body: ListView(
-        padding: const EdgeInsets.all(Space.l),
-        children: [
-          AspectRatio(
-            aspectRatio: 3 / 4,
-            child: InkWell(
-              borderRadius: BorderRadius.circular(16),
-              onTap: _saving ? null : _pick,
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(16),
-                child: path == null
-                    ? DecoratedBox(
-                        decoration: BoxDecoration(
-                          border: Border.all(
-                            color: Theme.of(context).colorScheme.outline,
-                          ),
-                          borderRadius: BorderRadius.circular(16),
-                        ),
-                        child: const Center(
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(
-                                Icons.add_photo_alternate_outlined,
-                                size: 48,
-                              ),
-                              SizedBox(height: Space.s),
-                              Text('Chọn ảnh bộ đồ'),
-                            ],
-                          ),
-                        ),
-                      )
-                    : Image.file(File(path), fit: BoxFit.cover),
+    return DiscardGuard(
+      dirty: _dirty,
+      child: Scaffold(
+        appBar: AppBar(title: const Text('Thêm bộ đồ')),
+        body: Column(
+          children: [
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.all(Space.l),
+                children: [
+                  AspectRatio(
+                    aspectRatio: 3 / 4,
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(16),
+                      onTap: _saving ? null : _pick,
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(16),
+                        child: path == null
+                            ? DecoratedBox(
+                                decoration: BoxDecoration(
+                                  border: Border.all(
+                                    color: Theme.of(
+                                      context,
+                                    ).colorScheme.outline,
+                                  ),
+                                  borderRadius: BorderRadius.circular(16),
+                                ),
+                                child: const Center(
+                                  child: Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(
+                                        Icons.add_photo_alternate_outlined,
+                                        size: 48,
+                                      ),
+                                      SizedBox(height: Space.s),
+                                      Text('Chọn ảnh bộ đồ'),
+                                    ],
+                                  ),
+                                ),
+                              )
+                            : Image.file(File(path), fit: BoxFit.cover),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: Space.l),
+                  TextField(
+                    controller: _title,
+                    enabled: !_saving,
+                    onChanged: (_) => setState(() {}),
+                    decoration: const InputDecoration(
+                      labelText: 'Tên (không bắt buộc)',
+                      helperText: 'Để trống thì app tự đặt tên theo ngày giờ.',
+                    ),
+                  ),
+                ],
               ),
             ),
-          ),
-          const SizedBox(height: Space.l),
-          TextField(
-            controller: _title,
-            enabled: !_saving,
-            decoration: const InputDecoration(
-              labelText: 'Tên (không bắt buộc)',
-              helperText: 'Để trống thì app tự đặt tên theo ngày giờ.',
+            SaveBar(
+              label: 'Lưu bộ đồ',
+              saving: _saving,
+              hint: path == null ? 'Chọn một ảnh để lưu bộ đồ.' : null,
+              onPressed: path == null ? null : _save,
             ),
-          ),
-          const SizedBox(height: Space.xl),
-          FilledButton(
-            onPressed: path == null || _saving ? null : _save,
-            child: Text(_saving ? 'Đang lưu...' : 'Lưu bộ đồ'),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
