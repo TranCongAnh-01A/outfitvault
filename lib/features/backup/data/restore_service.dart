@@ -13,6 +13,7 @@ import '../domain/backup_manifest.dart';
 import '../domain/restore_failure.dart';
 import 'backup_archive_reader.dart';
 import 'operation_mutex.dart';
+import 'restore_journal.dart';
 
 /// Implemented by bootstrap: closes the open database and workers, and opens
 /// another dataset (rebuilding Riverpod state and the router).
@@ -54,6 +55,17 @@ class RestorePreview {
   DateTime get backupCreatedAt => manifest.createdAtUtc;
 }
 
+/// Thrown by a [RestoreService.phaseHook] to imitate the process being killed:
+/// [RestoreService.apply] rethrows it at once without rolling back, so the
+/// disk is left exactly as a real crash would leave it (tests, debug builds).
+class SimulatedKill implements Exception {
+  const SimulatedKill(this.phase);
+  final RestorePhase phase;
+
+  @override
+  String toString() => 'SimulatedKill(${phase.name})';
+}
+
 class RestoreResult {
   const RestoreResult({required this.newDatasetId, required this.oldDatasetId});
   final String newDatasetId;
@@ -72,10 +84,12 @@ class RestoreService {
     required this.switcher,
     required this.mutex,
     ActiveDatasetStore? store,
+    RestoreJournal? journal,
     BackupArchiveReader? reader,
     DateTime Function()? clock,
     this.phaseHook,
   }) : store = store ?? ActiveDatasetStore(paths),
+       journal = journal ?? RestoreJournal(paths),
        reader = reader ?? const BackupArchiveReader(),
        _clock = clock ?? DateTime.now;
 
@@ -87,6 +101,7 @@ class RestoreService {
   /// Shared with `BackupService`: backup and restore never overlap.
   final OperationMutex mutex;
   final ActiveDatasetStore store;
+  final RestoreJournal journal;
   final BackupArchiveReader reader;
   final DateTime Function() _clock;
 
@@ -196,6 +211,7 @@ class RestoreService {
     String? oldId;
     var pointerMoved = false;
     var oldClosed = false;
+    JournalEntry? entry;
     try {
       await gc.pause();
       // 1. The bytes about to be applied are the ones verified earlier.
@@ -205,22 +221,36 @@ class RestoreService {
       // 2. Complete new dataset on disk, never touching the active one.
       oldId = await store.read();
       newId = _uuid.v4();
-      await _prepareDataset(newId, verified);
+      entry = JournalEntry(
+        stage: JournalStage.preparing,
+        oldDatasetId: oldId,
+        newDatasetId: newId,
+        startedAtUtc: _clock().toUtc(),
+      );
+      await journal.write(entry);
+      await _prepareDataset(newId, verified, oldId);
+      entry = entry.withStage(JournalStage.prepared);
+      await journal.write(entry);
       await phaseHook?.call(RestorePhase.datasetPrepared);
 
       // 3. Close the old database, flip the pointer atomically, open the new.
       await switcher.closeActive();
       oldClosed = true;
       await phaseHook?.call(RestorePhase.dbClosed);
+      await journal.write(entry.withStage(JournalStage.switching));
       await store.write(newId);
       pointerMoved = true;
       await phaseHook?.call(RestorePhase.pointerSwitched);
       await switcher.openDataset(newId);
       await phaseHook?.call(RestorePhase.newOpened);
+      await journal.clear();
 
       _clear();
       _deleteQuietly(preview.stagingRoot);
       return RestoreResult(newDatasetId: newId, oldDatasetId: oldId);
+    } on SimulatedKill {
+      _clear();
+      rethrow;
     } on Object catch (e) {
       await _rollback(
         newId: newId,
@@ -250,10 +280,12 @@ class RestoreService {
     required bool pointerMoved,
     required bool oldClosed,
   }) async {
+    var pointerOk = true;
     try {
       if (pointerMoved && oldId != null) await store.write(oldId);
     } on Object {
-      // Recovery at next start (journal, D3) resolves a stuck pointer.
+      // The journal stays: recovery at next start resolves a stuck pointer.
+      pointerOk = false;
     }
     if (oldClosed && oldId != null) {
       try {
@@ -262,12 +294,18 @@ class RestoreService {
         // Nothing more to do here; the old files are intact on disk.
       }
     }
+    if (!pointerOk) return;
     if (newId != null && newId != oldId) {
       _deleteQuietly(Directory(paths.datasetDir(newId)));
     }
+    await journal.clear();
   }
 
-  Future<void> _prepareDataset(String newId, VerifiedBackup verified) async {
+  Future<void> _prepareDataset(
+    String newId,
+    VerifiedBackup verified,
+    String? oldId,
+  ) async {
     final target = Directory(paths.datasetDir(newId));
     if (target.existsSync()) {
       throw const RestoreException(RestoreFailure.unknown, 'id collision');
@@ -289,6 +327,7 @@ class RestoreService {
       jsonEncode({
         'version': 1,
         'restoredAt': _clock().toUtc().toIso8601String(),
+        'previousDatasetId': oldId,
         'sourceBackupId': m.backupId,
         'backupCreatedAtUtc': m.createdAtUtc.toIso8601String(),
         'backupDataRevision': m.dataRevision,

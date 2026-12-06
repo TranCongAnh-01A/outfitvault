@@ -24,6 +24,11 @@ Sao lưu & khôi phục (spec 9). Review bắt buộc bởi Opus phiên chính t
 - `presentation/restore_preview_screen.dart`: `/settings/restore-preview`, dispose thì `discard`.
 - Schema mới nhất là v1: bản sao lưu schema cũ hơn bị từ chối (`unsupportedVersion`) cho tới khi có dump + migration.
 
+## Recovery (D3)
+- `data/restore_journal.dart`: `operation_journal.json` (stage `preparing` → `prepared` → `switching`, ghi atomic, xoá khi restore xong hoặc rollback xong). `recoverInterruptedRestore(paths)` **bootstrap phải gọi trước khi mở DB** (trước `readOrCreate`): pointer = dataset mới và nó nguyên vẹn → hoàn tất; ngược lại → pointer về dataset cũ, xoá dataset dở; journal/pointer không đọc được hoặc pointer trỏ dataset thứ ba → `needsAttention`, không xoá gì.
+- `DatasetCleaner(paths).cleanup()` gọi sau recovery: giữ dataset trước đó (ghi trong `restore_info.previousDatasetId`) 7 ngày để quay lại, xoá dataset không-active còn lại; không làm gì nếu còn journal hoặc dataset active không nguyên vẹn.
+- `SimulatedKill` (ném từ `phaseHook`) giả lập process bị kill: `apply` không rollback. Debug entry đọc `<root>/debug_stop_phase` rồi `exit(9)` đúng pha đó.
+
 ## Share (FileProvider)
 ZIP chia sẻ nằm ở `<root>/export_tmp/share/` và FileProvider (`${applicationId}.backupshare`) chỉ lộ đúng thư mục đó. `<root>` phải là `getApplicationSupportDirectory()` (= `filesDir` trên Android); nếu bootstrap dùng thư mục gốc khác thì share sẽ báo `ERR_BAD_PATH`. File share quá 24 giờ bị dọn ở lần thao tác kế tiếp.
 

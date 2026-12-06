@@ -81,3 +81,34 @@
 - Sửa: `lib/app/router.dart` (khối routes D), `backup_providers.dart`, `backup_screen.dart`, `backup_debug_main.dart`, `test/features/backup/backup_test_support.dart`, `lib/features/backup/CLAUDE.md`, analysis (✅ D2)
 
 ---
+
+## Phase D3 — Journal, recovery, fault injection (PR-07B) — 2026-12-06
+
+### Đã làm
+- `data/restore_journal.dart`: `RestoreJournal` (atomic), `recoverInterruptedRestore`, `isDatasetIntact`, `DatasetCleaner`. `RestoreService.apply` ghi journal ở 3 mốc (preparing → prepared → switching), xoá khi xong; rollback trong tiến trình cũng xoá journal (trừ khi không ghi lại được pointer cũ → journal ở lại để recovery xử lý lúc khởi động).
+- Quy tắc recovery: pointer = dataset mới & nguyên vẹn → **hoàn tất**; pointer = cũ → xoá dataset mới (rollback); pointer = mới nhưng hỏng → ghi lại pointer cũ, xoá mới; journal hỏng / pointer thứ ba / cả hai hỏng → `needsAttention`, không xoá gì. Luôn dọn `staging/restore_*`.
+- Chính sách dọn: giữ dataset trước 7 ngày (undo), xoá phần còn lại không-active; không làm gì khi còn journal hoặc dataset active hỏng.
+- `restore_info.json` thêm `previousDatasetId`. `SimulatedKill` cho test; debug entry có `debug_stop_phase`.
+- Test mới `restore_recovery_test.dart` (17): kill ở từng `RestorePhase`, kill khi đang dựng dataset, dataset mới hỏng sau khi đổi pointer, journal hỏng, pointer thứ ba, không có journal, fault injection khi đọc file (hết chỗ, mất kết nối Drive/IO, huỷ — T30–T32), chính sách dọn (6 ngày giữ / 8 ngày xoá / orphan / không dọn khi có journal), `previousDatasetId`. Tổng **191 test pass**, analyze sạch, format sạch.
+
+### Thử kill thật trên emulator (applicationId tạm `….backup`, đã gỡ; `build.gradle.kts` đã `git checkout`)
+- Emulator `giank_shot` đã tắt giữa chừng nên tôi khởi động lại (`emulator -avd giank_shot`).
+- Kill tại `pointerSwitched` (`exit(9)`): journal `switching`, pointer đã sang dataset mới → khởi động lại ghi `recovery=completed`, app mở dataset mới, journal mất.
+- Kill tại `dbClosed`: journal `prepared`, pointer vẫn cũ, dataset mới còn nguyên trên đĩa → khởi động lại `recovery=rolledBack`, dataset dở bị xoá, còn dataset đang dùng + dataset giữ 7 ngày.
+- Đã xoá file ZIP thử trong Downloads và gỡ app thử.
+
+### Cần phiên chính / Phiên B làm
+- Bootstrap phải gọi `recoverInterruptedRestore(paths)` rồi `DatasetCleaner(paths).cleanup()` **trước** `ActiveDatasetStore.readOrCreate()`; nếu `needsAttention` thì hiện màn hình báo lỗi, không tự tạo dataset mới (xem debug main làm mẫu). Bootstrap cũng phải cài `DatasetSwitcher`.
+- Ngoài phạm vi D: `MainActivity.kt` (3 dòng) + `BackupShareBridge.kt` (đã báo ở D1) cần phiên chính duyệt.
+
+### Chưa làm / còn treo
+- T21/Drive trong picker và T15: cần máy thật. Migration thật: chờ schema v2. Chưa thử kill trong lúc đang `preparing` trên máy thật (chỉ test tự động).
+
+### Trạng thái task
+- ✅ Journal + recovery, ✅ dừng theo pha + kill thật, ✅ fault injection, ✅ dọn dataset cũ
+
+### File bị ảnh hưởng
+- Tạo: `lib/features/backup/data/restore_journal.dart`, `test/features/backup/restore_recovery_test.dart`
+- Sửa: `restore_service.dart`, `backup_debug_main.dart`, `lib/features/backup/CLAUDE.md`, analysis (✅ D3)
+
+---

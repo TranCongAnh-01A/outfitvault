@@ -204,10 +204,10 @@ outfitvault/
 
 #### 📍 Phase D3: Recovery và fault injection (PR-07B)
 - **Việc:**
-  - [ ] `operation_journal.json` (old/new datasetId, giai đoạn); khi khởi động thì hoàn tất hoặc rollback.
-  - [ ] Debug flag dừng tại từng giai đoạn; kịch bản kill bằng `adb shell am kill` / force stop (thủ công, ghi kết quả).
-  - [ ] Fault injection: DB staging hỏng, hết chỗ, hủy, mất mạng khi đọc URI Drive (T30–T32).
-  - [ ] Dọn dataset cũ theo chính sách sau khi restore thành công.
+  - [x] ✅ `operation_journal.json` (old/new datasetId, giai đoạn); khi khởi động thì hoàn tất hoặc rollback.
+  - [x] ✅ Debug flag dừng tại từng giai đoạn; kịch bản kill bằng `adb shell am kill` / force stop (thủ công, ghi kết quả).
+  - [x] ✅ Fault injection: DB staging hỏng, hết chỗ, hủy, mất mạng khi đọc URI Drive (T30–T32).
+  - [x] ✅ Dọn dataset cũ theo chính sách sau khi restore thành công.
 - **Xong khi:** kill app ở bất kỳ giai đoạn nào đều kết thúc ở đúng một dataset nguyên vẹn. Sau đó **Opus phiên chính review** toàn bộ `feat/backup` rồi mới merge.
 
 ### Phiên E: Kiểm chứng và phát hành (nhánh `main`) — PR-08 (sau khi A, B, C, D đã merge)

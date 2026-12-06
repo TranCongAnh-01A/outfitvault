@@ -24,6 +24,7 @@ import '../application/backup_providers.dart';
 import '../data/backup_service.dart';
 import '../data/backup_share_launcher.dart';
 import '../data/operation_mutex.dart';
+import '../data/restore_journal.dart';
 import '../data/restore_service.dart';
 import '../presentation/backup_screen.dart';
 import '../presentation/restore_preview_screen.dart';
@@ -32,6 +33,14 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final base = await getApplicationSupportDirectory();
   final paths = DatasetPaths(base.path);
+  // Same order bootstrap must use: finish or undo an interrupted restore
+  // first, then clean old datasets, then open the active one.
+  final outcome = await recoverInterruptedRestore(paths);
+  final removed = await DatasetCleaner(paths).cleanup();
+  File('${base.path}/debug_recovery.log').writeAsStringSync(
+    'recovery=${outcome.name} removed=${removed.length}\n',
+    mode: FileMode.append,
+  );
   final id = await ActiveDatasetStore(paths).readOrCreate();
   runApp(_DebugHost(paths: paths, initialId: id));
 }
@@ -104,7 +113,20 @@ class _DebugHostState extends State<_DebugHost> implements DatasetSwitcher {
       bridge: DocumentBridge(),
       switcher: this,
       mutex: _mutex,
+      phaseHook: _killHook(paths),
     );
+  }
+
+  /// Manual kill test: when `<root>/debug_stop_phase` names a RestorePhase the
+  /// process dies right there, like a force-stop, with nothing rolled back.
+  Future<void> Function(RestorePhase)? _killHook(DatasetPaths paths) {
+    final f = File('${paths.root}/debug_stop_phase');
+    return (phase) async {
+      if (f.existsSync() && f.readAsStringSync().trim() == phase.name) {
+        f.deleteSync();
+        exit(9);
+      }
+    };
   }
 
   Future<void> _seed(DatasetPaths paths, String id) async {
