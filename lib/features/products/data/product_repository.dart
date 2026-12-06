@@ -100,6 +100,7 @@ FROM products p''';
     String? categoryId,
     String? notes,
     String? suggestionLabel,
+    String? attachToSlotId,
   }) async {
     final cleanUrl = _validatedUrl(url);
     if (imagePath == null && cleanUrl == null) {
@@ -137,8 +138,34 @@ FROM products p''';
         await _insertImage(id, mediaId);
       }
       if (cleanUrl != null) await _insertLink(id, cleanUrl, now);
+      if (attachToSlotId != null) {
+        // Same transaction as the product: a failure leaves neither behind.
+        await (db.delete(
+          db.slotOptions,
+        )..where((t) => t.slotId.equals(attachToSlotId))).go();
+        await db
+            .into(db.slotOptions)
+            .insert(
+              SlotOptionsCompanion.insert(
+                id: _newId(),
+                slotId: attachToSlotId,
+                productId: id,
+                isPrimary: const Value(true),
+              ),
+            );
+      }
     });
     return id;
+  }
+
+  /// Whether a product with [id] still exists (Quick Add idempotency check).
+  Future<bool> exists(String id) async {
+    final row =
+        await (db.selectOnly(db.products)
+              ..addColumns([db.products.id])
+              ..where(db.products.id.equals(id)))
+            .getSingleOrNull();
+    return row != null;
   }
 
   /// Full overwrite of the editable fields. [url] null/blank removes the link.

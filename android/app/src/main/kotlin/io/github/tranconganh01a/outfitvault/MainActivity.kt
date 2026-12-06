@@ -15,6 +15,7 @@ class MainActivity : FlutterActivity() {
         backupShareBridge =
             BackupShareBridge(this, flutterEngine.dartExecutor.binaryMessenger) // Phiên D
         // channels: share (Phiên C) is registered below this line.
+        flutterEngine.plugins.add(ShareIntentBridge()) // Phiên C
     }
 
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {

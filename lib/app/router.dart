@@ -3,7 +3,9 @@ import 'package:go_router/go_router.dart';
 
 import '../features/backup/presentation/backup_screen.dart'; // D
 import '../features/backup/presentation/restore_preview_screen.dart'; // D
+import '../core/platform/share_bridge.dart'; // C
 import '../features/outfits/presentation/outfits_screen.dart';
+import '../features/quick_add/presentation/quick_add_screen.dart'; // C
 import '../features/settings/presentation/settings_screen.dart';
 import '../features/wardrobe/presentation/wardrobe_screen.dart';
 import '../features/wishlist/presentation/wishlist_screen.dart';
@@ -77,6 +79,11 @@ GoRouter createRouter() => GoRouter(
     ),
     GoRoute(path: '/search', builder: (_, _) => const SearchScreen()),
     // routes: C
+    GoRoute(
+      path: '/quick-add',
+      builder: (_, s) => QuickAddScreen(share: s.extra as SharePayload?),
+    ),
+    // end routes: C
     // routes: D
     GoRoute(path: '/settings/backup', builder: (_, _) => const BackupScreen()),
     GoRoute(

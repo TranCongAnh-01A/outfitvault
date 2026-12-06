@@ -1,0 +1,314 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:uuid/uuid.dart';
+
+import '../../../app/providers.dart';
+import '../../../app/theme/app_colors.dart';
+import '../../../core/platform/share_bridge.dart';
+import '../../../core/utils/money.dart';
+import '../../../core/utils/suggest_product_name.dart';
+import '../../../core/utils/url_utils.dart';
+import '../../../core/widgets/feedback.dart';
+import '../application/quick_add_providers.dart';
+import '../domain/url_extraction.dart';
+
+/// Quick Add form (spec 4.6, 5.6). Opened from a share ([share] set) or by
+/// hand (null: empty form, link pasted by the user). Nothing is written until
+/// the user presses Save.
+class QuickAddScreen extends ConsumerStatefulWidget {
+  const QuickAddScreen({super.key, this.share});
+
+  final SharePayload? share;
+
+  @override
+  ConsumerState<QuickAddScreen> createState() => _QuickAddScreenState();
+}
+
+class _QuickAddScreenState extends ConsumerState<QuickAddScreen> {
+  final _url = TextEditingController();
+  final _title = TextEditingController();
+  final _price = TextEditingController();
+  late final String _draftId;
+  late final List<Uri> _found;
+  String? _imagePath;
+  String? _outfitId;
+  String? _slotId;
+  String? _urlError;
+  String? _priceError;
+  var _saving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _draftId = widget.share?.draftId ?? const Uuid().v4();
+    _found = widget.share == null
+        ? const []
+        : extractHttpUrls(widget.share!.text);
+    if (_found.isNotEmpty) _url.text = _found.first.toString();
+    _loadLastOutfit();
+  }
+
+  Future<void> _loadLastOutfit() async {
+    final last = await ref.read(quickAddStoreProvider).lastOutfitId();
+    if (last == null || !mounted) return;
+    final outfits = await ref.read(outfitListProvider.future);
+    if (mounted &&
+        _outfitId == null &&
+        outfits.any((o) => o.outfit.id == last)) {
+      setState(() => _outfitId = last);
+    }
+  }
+
+  @override
+  void dispose() {
+    _url.dispose();
+    _title.dispose();
+    _price.dispose();
+    super.dispose();
+  }
+
+  Future<void> _pickImage() async {
+    final path = await guarded(
+      context,
+      () => ref.read(photoPickerProvider).pickImage(),
+    );
+    if (path != null && mounted) setState(() => _imagePath = path);
+  }
+
+  Future<void> _save() async {
+    if (_saving) return;
+    final urlText = _url.text.trim();
+    final price = parseVnd(_price.text);
+    setState(() {
+      _urlError = urlText.isNotEmpty && !isValidHttpUrl(urlText)
+          ? 'Link phải bắt đầu bằng http:// hoặc https://'
+          : null;
+      _priceError = price == -1 ? 'Giá phải là số không âm' : null;
+    });
+    if (_urlError != null || _priceError != null) return;
+    if (_imagePath == null && urlText.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Hãy dán link mua hoặc chọn ảnh.')),
+      );
+      return;
+    }
+    setState(() => _saving = true);
+    final messenger = ScaffoldMessenger.of(context);
+    final router = GoRouter.of(context);
+    final service = ref.read(quickAddServiceProvider);
+    final result = await guarded(
+      context,
+      () => service.save(
+        draftId: _draftId,
+        url: urlText,
+        title: _title.text,
+        imagePath: _imagePath,
+        referencePriceVnd: price,
+        outfitId: _outfitId,
+        slotId: _slotId,
+      ),
+    );
+    if (!mounted) return;
+    if (result == null) {
+      setState(() => _saving = false);
+      return;
+    }
+    if (result.alreadySaved) {
+      unawaited(router.pushReplacement<void>('/products/${result.productId}'));
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Món này đã được lưu trước đó.')),
+      );
+    } else {
+      router.pop();
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            _slotId == null
+                ? 'Đã lưu vào thư viện.'
+                : 'Đã lưu và gắn vào bộ đồ.',
+          ),
+        ),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final outfits = ref.watch(outfitListProvider).valueOrNull ?? const [];
+    final recent = outfits.take(10).toList();
+    // Keep the chosen outfit selectable even when it is not among the newest.
+    if (_outfitId != null && !recent.any((o) => o.outfit.id == _outfitId)) {
+      final chosen = outfits.where((o) => o.outfit.id == _outfitId);
+      if (chosen.isNotEmpty) recent.insert(0, chosen.first);
+    }
+    final detail = _outfitId == null
+        ? null
+        : ref.watch(outfitDetailProvider(_outfitId!)).valueOrNull;
+    final slots = detail?.slots ?? const [];
+    final linkUri = parseHttpUrl(_url.text);
+    final hint = suggestProductName(
+      url: linkUri?.toString(),
+      now: DateTime.now(),
+    );
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Thêm nhanh'),
+        actions: [
+          TextButton(
+            onPressed: _saving ? null : _save,
+            child: const Text('Lưu'),
+          ),
+        ],
+      ),
+      body: ListView(
+        padding: const EdgeInsets.all(Space.l),
+        children: [
+          if (_found.length > 1) ...[
+            const Text('Tìm thấy nhiều link, chọn một:'),
+            const SizedBox(height: Space.s),
+            RadioGroup<String>(
+              groupValue: _url.text.trim(),
+              onChanged: (v) {
+                if (v != null) setState(() => _url.text = v);
+              },
+              child: Column(
+                children: [
+                  for (final u in _found)
+                    RadioListTile<String>(
+                      dense: true,
+                      contentPadding: EdgeInsets.zero,
+                      value: u.toString(),
+                      title: Text(
+                        hostLabel(u),
+                        style: Theme.of(context).textTheme.titleSmall,
+                      ),
+                      subtitle: Text(
+                        u.toString(),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            const SizedBox(height: Space.m),
+          ],
+          TextField(
+            controller: _url,
+            keyboardType: TextInputType.url,
+            enabled: !_saving,
+            onChanged: (_) => setState(() {}),
+            decoration: InputDecoration(
+              labelText: 'Link mua',
+              hintText: 'Dán link sản phẩm',
+              errorText: _urlError,
+              helperText: linkUri == null ? null : 'Từ ${hostLabel(linkUri)}',
+            ),
+          ),
+          const SizedBox(height: Space.m),
+          TextField(
+            controller: _title,
+            enabled: !_saving,
+            decoration: InputDecoration(
+              labelText: 'Tên (không bắt buộc)',
+              helperText: 'Để trống thì app đặt: $hint',
+            ),
+          ),
+          const SizedBox(height: Space.m),
+          TextField(
+            controller: _price,
+            enabled: !_saving,
+            keyboardType: TextInputType.number,
+            decoration: InputDecoration(
+              labelText: 'Giá tham khảo (đ, không bắt buộc)',
+              errorText: _priceError,
+            ),
+          ),
+          const SizedBox(height: Space.m),
+          Row(
+            children: [
+              OutlinedButton.icon(
+                onPressed: _saving ? null : _pickImage,
+                icon: const Icon(Icons.add_photo_alternate_outlined),
+                label: Text(_imagePath == null ? 'Thêm ảnh' : 'Đổi ảnh'),
+              ),
+              if (_imagePath != null) ...[
+                const SizedBox(width: Space.m),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(8),
+                  child: Image.file(
+                    File(_imagePath!),
+                    width: 48,
+                    height: 48,
+                    fit: BoxFit.cover,
+                  ),
+                ),
+              ],
+            ],
+          ),
+          const SizedBox(height: Space.l),
+          DropdownButtonFormField<String?>(
+            key: ValueKey('outfit-$_outfitId'),
+            initialValue: _outfitId,
+            isExpanded: true,
+            decoration: const InputDecoration(labelText: 'Gắn vào bộ đồ'),
+            items: [
+              const DropdownMenuItem(
+                value: null,
+                child: Text('Không gắn, lưu riêng vào thư viện'),
+              ),
+              for (final o in recent)
+                DropdownMenuItem(
+                  value: o.outfit.id,
+                  child: Text(o.outfit.title, overflow: TextOverflow.ellipsis),
+                ),
+            ],
+            onChanged: _saving
+                ? null
+                : (v) => setState(() {
+                    _outfitId = v;
+                    _slotId = null;
+                  }),
+          ),
+          if (_outfitId != null) ...[
+            const SizedBox(height: Space.m),
+            DropdownButtonFormField<String?>(
+              key: ValueKey('slot-$_outfitId-$_slotId'),
+              initialValue: slots.any((s) => s.slotId == _slotId)
+                  ? _slotId
+                  : null,
+              isExpanded: true,
+              decoration: const InputDecoration(labelText: 'Slot'),
+              items: [
+                const DropdownMenuItem(
+                  value: null,
+                  child: Text('Chưa chọn slot (lưu riêng)'),
+                ),
+                for (final s in slots)
+                  DropdownMenuItem(
+                    value: s.slotId,
+                    child: Text(
+                      s.hasProduct
+                          ? '${s.label} (sẽ thay món hiện có)'
+                          : s.label,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+              ],
+              onChanged: _saving ? null : (v) => setState(() => _slotId = v),
+            ),
+          ],
+          const SizedBox(height: Space.xl),
+          FilledButton(
+            onPressed: _saving ? null : _save,
+            child: Text(_saving ? 'Đang lưu...' : 'Lưu'),
+          ),
+        ],
+      ),
+    );
+  }
+}

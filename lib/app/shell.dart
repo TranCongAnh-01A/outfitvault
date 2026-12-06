@@ -28,6 +28,11 @@ class AppShell extends ConsumerWidget {
         title: const Text('OutfitVault'),
         actions: [
           IconButton(
+            tooltip: 'Thêm nhanh bằng link',
+            icon: const Icon(Icons.add_link),
+            onPressed: () => context.push('/quick-add'),
+          ),
+          IconButton(
             tooltip: 'Tìm kiếm',
             icon: const Icon(Icons.search),
             onPressed: () => context.push('/search'),
