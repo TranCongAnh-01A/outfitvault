@@ -7,6 +7,7 @@ import 'package:outfitvault/app/app.dart';
 import 'package:outfitvault/app/app_host.dart';
 import 'package:outfitvault/core/database/connection.dart';
 import 'package:outfitvault/core/storage/dataset_paths.dart';
+import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
@@ -64,6 +65,9 @@ void main() {
         await db.customSelect('SELECT 1').get();
         await db.close();
       }
+      File(p.join(paths.exportTmpDir, 'stale.zip'))
+        ..createSync(recursive: true)
+        ..writeAsBytesSync([1, 2, 3]);
       SharedPreferences.setMockInitialValues({});
       prefs = await SharedPreferences.getInstance();
     });
@@ -149,6 +153,13 @@ void main() {
     await frames(t, 5);
     expect(find.text('Chưa mở được dữ liệu'), findsNothing);
     expect(find.byType(OutfitVaultApp), findsOneWidget);
+    await finish(t);
+  });
+
+  testWidgets('start-up removes leftover export temp files', (t) async {
+    await pumpHost(t);
+    await frames(t, 5);
+    expect(File(p.join(paths.exportTmpDir, 'stale.zip')).existsSync(), isFalse);
     await finish(t);
   });
 }

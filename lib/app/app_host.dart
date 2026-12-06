@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -57,9 +59,21 @@ class AppHostState extends State<AppHost> implements DatasetSwitcher {
   void initState() {
     super.initState();
     _activeId = widget.initialDatasetId;
-    _open(widget.initialDatasetId, notice: null).catchError((Object _) {
-      if (mounted) setState(() => _failed = true);
-    });
+    _open(widget.initialDatasetId, notice: null)
+        .then<void>((_) {
+          // Leftover snapshots / unexported ZIPs from an earlier run can be
+          // tens of MB; nothing else is running yet at start-up.
+          unawaited(
+            _backup?.cleanTemporaryFiles().then<void>(
+                  (_) {},
+                  onError: (Object _) {},
+                ) ??
+                Future<void>.value(),
+          );
+        })
+        .catchError((Object _) {
+          if (mounted) setState(() => _failed = true);
+        });
   }
 
   Future<void> _open(String id, {required String? notice}) async {
