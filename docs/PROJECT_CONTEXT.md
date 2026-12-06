@@ -16,7 +16,7 @@
 ## 2. Tech Stack
 | Tầng | Công nghệ | Phiên bản | Ghi chú |
 |---|---|---|---|
-| Frontend | ... | ... | ... |
+| Frontend | App di động (dự kiến; stack do người dùng chọn — chờ xác nhận) | ... | Xác nhận trong bản phân tích |
 | Backend | ... | ... | ... |
 | Database | ... | ... | ... |
 | DevOps/Hạ tầng | ... | ... | ... |
@@ -33,7 +33,7 @@ flowchart LR
 
 ## 4. Ràng buộc Kỹ thuật & Nghiệp vụ
 - Ràng buộc kỹ thuật: ...
-- **Git/GitHub (2026-12-06):** chưa có git, chưa có remote GitHub → các phiên phải chạy lần lượt cho tới khi đưa lên GitHub.
+- **Git/GitHub (2026-12-06):** có git; remote `https://github.com/TranCongAnh-01A/outfitvault.git` (private); nhánh mặc định `main`. Các phiên song song/lớn sẽ có nhánh riêng `feat/<khu-vực>` theo bản phân tích.
 - Ràng buộc nghiệp vụ: ...
 - Các quy định đặc thù (pháp lý, bảo mật ngành, v.v.): ...
 
