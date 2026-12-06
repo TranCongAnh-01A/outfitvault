@@ -31,6 +31,11 @@ class _RestorePreviewScreenState extends ConsumerState<RestorePreviewScreen> {
     super.initState();
     _service = ref.read(restoreServiceProvider);
     _preview = ref.read(restorePreviewProvider);
+    // The Backup screen may hold counts from before the data last changed;
+    // the warning must show what is on the device now (UX-01).
+    Future.microtask(() {
+      if (mounted) ref.invalidate(backupOverviewProvider);
+    });
   }
 
   @override

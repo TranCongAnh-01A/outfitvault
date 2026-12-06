@@ -138,4 +138,31 @@ void main() {
     await t.pumpAndSettle();
     expect(restore.applied, 1);
   });
+
+  testWidgets('UX-01: số lượng trên máy được đếm lại khi mở xem trước', (
+    t,
+  ) async {
+    // Counts already cached by the Backup screen (kept alive by a listener).
+    final container = ProviderContainer(
+      overrides: [
+        backupServiceProvider.overrideWithValue(backup),
+        restoreServiceProvider.overrideWithValue(restore),
+        restorePreviewProvider.overrideWith((ref) => _preview()),
+      ],
+    );
+    addTearDown(container.dispose);
+    final sub = container.listen(backupOverviewProvider, (_, _) {});
+    addTearDown(sub.close);
+    await t.runAsync(() => container.read(backupOverviewProvider.future));
+    expect(backup.overviewLoads, 1);
+
+    await t.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const MaterialApp(home: RestorePreviewScreen()),
+      ),
+    );
+    await t.pumpAndSettle();
+    expect(backup.overviewLoads, 2);
+  });
 }
