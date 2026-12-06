@@ -5,6 +5,8 @@ import 'package:outfitvault/app/app.dart';
 import 'package:outfitvault/app/providers.dart';
 import 'package:outfitvault/app/theme/theme_controller.dart';
 import 'package:outfitvault/core/platform/document_bridge.dart';
+import 'package:outfitvault/core/platform/share_bridge.dart';
+import 'package:outfitvault/features/quick_add/application/quick_add_providers.dart';
 import 'package:outfitvault/core/utils/photo_picker.dart';
 import 'package:outfitvault/features/backup/application/backup_providers.dart';
 import 'package:outfitvault/features/backup/data/backup_service.dart';
@@ -26,6 +28,7 @@ void appTest(
   Future<void> Function(WidgetTester tester, Fixture f) body, {
   Map<String, Object> prefs = const {},
   List<String> pickedImages = const [],
+  ShareBridge? shareBridge,
 }) {
   testWidgets(name, (tester) async {
     tester.view.physicalSize = const Size(1080, 2400);
@@ -42,6 +45,8 @@ void appTest(
           sharedPreferencesProvider.overrideWithValue(sp),
           servicesProvider.overrideWithValue(f.services),
           photoPickerProvider.overrideWithValue(picker),
+          if (shareBridge != null)
+            shareBridgeProvider.overrideWithValue(shareBridge),
           backupServiceProvider.overrideWithValue(
             BackupService(
               paths: f.services.paths,

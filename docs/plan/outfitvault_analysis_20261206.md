@@ -176,10 +176,10 @@ outfitvault/
 
 #### 📍 Phase C1: Nhận link chia sẻ và form thêm nhanh
 - **Việc:**
-  - [ ] Intent-filter ACTION_SEND text/plain; `ShareIntentBridge.kt` xử lý cold/warm start, tiêu thụ Intent, bỏ qua `FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY`.
-  - [ ] draftId (UUID) trong saved state; bảng draftId đã dùng **ngoài dataset** (metadata thiết bị, có TTL) làm khóa idempotent.
-  - [ ] Form `/quick-add`: tách URL (chọn 1 nếu có nhiều), Outfit gần đây + Slot hoặc lưu riêng, ảnh/tên/giá tùy chọn, khóa nút khi đang lưu; dán link thủ công.
-  - [ ] Test T16, T16b, T45 (unit cho logic draftId, thử tay cold/warm/Recents trên máy thật); đo UX-02/03.
+  - [x] ✅ Intent-filter ACTION_SEND text/plain; `ShareIntentBridge.kt` xử lý cold/warm start, tiêu thụ Intent, bỏ qua `FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY`.
+  - [x] ✅ draftId (UUID) trong saved state; bảng draftId đã dùng **ngoài dataset** (metadata thiết bị, có TTL) làm khóa idempotent.
+  - [x] ✅ Form `/quick-add`: tách URL (chọn 1 nếu có nhiều), Outfit gần đây + Slot hoặc lưu riêng, ảnh/tên/giá tùy chọn, khóa nút khi đang lưu; dán link thủ công.
+  - [~] ⚠️ (test T16, T16b, T45, T52 xong; thử tay cold/warm/Recents trên emulator, chưa có máy thật; chưa đo UX-02/03 trên người dùng thật) Test T16, T16b, T45 (unit cho logic draftId, thử tay cold/warm/Recents trên máy thật); đo UX-02/03.
 - **Xong khi:** link chia sẻ mở đúng form, lưu một lần, không trùng khi mở lại từ Recents.
 
 ### Phiên D: Backup & Restore (nhánh `feat/backup`) — PR-06 + PR-07A + PR-07B (bắt đầu sau khi A đã merge)
