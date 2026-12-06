@@ -140,10 +140,10 @@ outfitvault/
 
 #### 📍 Phase A3: DocumentBridge và bản thử snapshot (PoC)
 - **Việc:**
-  - [ ] `DocumentBridge.kt` + Dart wrapper: `copyFileToUri`, `copyUriToFile` (streaming, xử lý cancel/null URI/lỗi quyền).
-  - [ ] Hàm `snapshotTo(path)` bằng `VACUUM INTO`; thử trong lúc đang có thao tác ghi song song (T19).
-  - [ ] Màn hình debug ẩn (chỉ bản debug): 1 Outfit + vài ảnh → snapshot → ZIP thô → khôi phục vào dataset thử; ghi kích thước/thời gian.
-  - [ ] Thử picker trên điện thoại thật: ghi nhận Drive có trong picker không, fallback local.
+  - [x] ✅ `DocumentBridge.kt` + Dart wrapper: `copyFileToUri`, `copyUriToFile` (streaming, xử lý cancel/null URI/lỗi quyền).
+  - [x] ✅ Hàm `snapshotTo(path)` bằng `VACUUM INTO`; thử trong lúc đang có thao tác ghi song song (T19).
+  - [x] ✅ Màn hình debug ẩn (chỉ bản debug): 1 Outfit + vài ảnh → snapshot → ZIP thô → khôi phục vào dataset thử; ghi kích thước/thời gian.
+  - [~] ⚠️ (chưa có máy thật cắm vào; đã thử SAF khứ hồi trên emulator, Drive chưa biết) Thử picker trên điện thoại thật: ghi nhận Drive có trong picker không, fallback local.
 - **Xong khi:** PoC khôi phục đủ dữ liệu và ảnh; kết quả `VACUUM INTO` + Drive picker ghi vào log. **Nếu `VACUUM INTO` không chạy được: dừng, nhắn phiên chính** (ảnh hưởng thiết kế Phiên D).
 
 ### Phiên B: App và tính năng (nhánh `feat/app`) — PR-01 (UI) + PR-03 + PR-04

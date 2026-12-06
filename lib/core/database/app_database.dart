@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:drift/drift.dart';
 
 part 'app_database.g.dart';
@@ -71,5 +73,18 @@ class AppDatabase extends _$AppDatabase {
       datasetMeta,
     )..where((t) => t.id.equals(1))).getSingle();
     return row.dataRevision;
+  }
+
+  /// Writes a consistent copy of the whole database to [path] with
+  /// `VACUUM INTO` (spec 9.4). It runs in one read transaction, so writes that
+  /// commit meanwhile (WAL) neither block nor leak into the snapshot.
+  ///
+  /// The target must not exist (SQLite refuses to overwrite). Read the
+  /// snapshot's revision afterwards with `inspectSnapshot`.
+  Future<void> snapshotTo(String path) async {
+    if (File(path).existsSync()) {
+      throw StateError('snapshot target already exists');
+    }
+    await customStatement('VACUUM INTO ?', [path]);
   }
 }

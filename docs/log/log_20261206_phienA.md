@@ -82,3 +82,42 @@
 - Tạo mới: `lib/core/storage/{image_processor,media_store,thumbnail_service,gc_controller,media_gc}.dart`, `lib/core/database/media_dao.dart`, `test/core/storage/{image_processor_test,media_lifecycle_test}.dart`
 
 ---
+
+## Phiên 1 (tiếp) — Phase A3: DocumentBridge và PoC snapshot
+
+### Tóm tắt công việc
+
+> `feat: DocumentBridge (SAF), snapshotTo bằng VACUUM INTO, PoC snapshot → ZIP → khôi phục (Phase A3)`
+
+- `AppDatabase.snapshotTo(path)` = `VACUUM INTO ?` (từ chối ghi đè file có sẵn); `lib/core/database/snapshot.dart`: `inspectSnapshot(path)` mở read-only, đọc `data_revision` R, `user_version`, `integrity_check`, `foreign_key_check`, danh sách media.
+- `DocumentBridge.kt` (channel `outfitvault/document`): `pickCreateDocument`, `pickOpenDocument`, `copyFileToUri`, `copyUriToFile` (stream 64 KiB trên thread nền, `cancel(operationId)`, `maxBytes`, `fd.sync`, xoá file dở khi lỗi/hủy, thử xoá document dở ở đích); mã lỗi `ERR_NULL_URI/BAD_URI/BAD_PATH/PERMISSION/NOT_FOUND/PROVIDER/NO_SPACE/IO/CANCELLED/TOO_LARGE/BUSY`. Chỉ nhận URI `content:` và đường dẫn nằm trong thư mục dữ liệu app. `MainActivity.kt`: đăng ký bridge, chuyển `onActivityResult`; chừa dòng ghi chú cho channel `share` của Phiên C.
+- `lib/core/platform/document_bridge.dart`: wrapper Dart + `DocumentFailure` enum (picker bị hủy → `null`, không phải lỗi).
+- PoC: `lib/core/storage/poc/poc_runner.dart` (tạo dữ liệu mẫu → GC pause → snapshot → manifest + ZIP `.partial` (SQLite DEFLATE, ảnh STORE) → giải nén có whitelist tên entry vào dataset **mới** → kiểm tra sha256, `integrity_check`, `foreign_key_check`, schema trùng schema app, số dòng, từng file media) và `poc_main.dart` (màn hình debug: `flutter run -t lib/core/storage/poc/poc_main.dart`, không được `main.dart` tham chiếu).
+- Test: T19 (snapshot trong lúc connection khác đang ghi WAL vẫn nhất quán: integrity ok, revision = số dòng), snapshot có đủ 30 trigger, Dart bridge (mock channel, ánh xạ mã lỗi), PoC khứ hồi trên máy dev + ZIP bị sửa 1 byte thì bị từ chối.
+
+### Kết quả đo / thử (ghi theo yêu cầu "Xong khi")
+- **`VACUUM INTO` chạy được**: máy dev (SQLite 3.51.2, `flutter test`) và **Android emulator `giank_shot` (Android 17, x86_64, build debug)**; snapshot 172 032 B, integrity/foreign_key_check ok. Không cần dừng/nhắn phiên chính.
+- PoC trên emulator (1 Outfit, 3 Product, 4 ảnh ~2,4 MB): tạo dữ liệu 3,1 s (gồm xử lý ảnh), snapshot 38 ms, ZIP 225 ms (2 415 064 B), giải nén + xác minh 257 ms. Trên máy dev: snapshot 9 ms, ZIP 81 ms, khôi phục 144 ms.
+- **SAF qua DocumentBridge trên emulator**: `ACTION_CREATE_DOCUMENT` mở được (Downloads), `copyFileToUri` ghi đủ 2 415 048 B ra `/sdcard/Download`; `ACTION_OPEN_DOCUMENT` + `copyUriToFile` đọc lại đủ byte, sha256 trùng bản gốc (`f995a2eca904…`), khôi phục vào dataset mới khớp (1 Outfit, 3 Product, 4 ảnh, schema, revision 21). Hủy picker → trả `null`, không lỗi. Đã gỡ app thử và xoá file ZIP thử trên emulator. (Dùng bản build applicationId `….outfitvault.poc` cài song song để không ghi đè app đang chạy của phiên B.)
+- **Chưa làm được: điện thoại thật và Drive trong picker.** Chưa có máy thật cắm vào; emulator không có tài khoản Google/Drive nên không biết Drive có hiện trong picker hay không. Cần thử: cắm máy, `flutter run -t lib/core/storage/poc/poc_main.dart`, bấm nút 2 và 3, ghi lại Drive có trong picker không, tốc độ ghi qua Drive, và thử xoá ảnh nguồn trong Gallery rồi mở lại ảnh trong app (T15 thử tay, hạng mục dở của A2). Fallback "xuất ZIP vào Downloads rồi tự tải lên Drive" đã chứng minh chạy được trên emulator.
+
+### Quyết định / lưu ý cho phiên chính và Phiên D
+- `DocumentBridge` gộp cả picker (CREATE/OPEN_DOCUMENT) vì `copy*` cần URI do picker trả; bản phân tích chỉ nhắc 2 hàm copy. Thêm `cancel`, `maxBytes`.
+- Mã PoC chỉ để chứng minh khả thi; BackupService (manifest v1, mutex, journal, whitelist đầy đủ, giới hạn kích thước/entry) do Phiên D viết riêng. Mã `archive` dùng được: `ZipFileEncoder.addFile(file, name, level)` (STORE = `ZipFileEncoder.store`, DEFLATE = `ZipFileEncoder.gzip`) ghi stream không nạp cả file vào RAM; giải nén `ZipDecoder().decodeStream(InputFileStream)` + `entry.writeContent(OutputFileStream)`.
+- Cảnh báo drift "multiple databases" chỉ do PoC mở nhiều `AppDatabase` cùng lúc; app thật chỉ có một.
+- Sau khi `mattpocock-skills` có hiệu lực ở phiên mới, nên dùng `tdd` cho các thay đổi schema sau này.
+
+### Trạng thái task
+- ✅ `DocumentBridge.kt` + Dart wrapper (cancel, null URI, lỗi quyền...)
+- ✅ `snapshotTo` bằng `VACUUM INTO` + thử khi đang ghi song song (T19)
+- ✅ Màn hình debug ẩn: snapshot → ZIP → khôi phục, đo kích thước/thời gian (emulator)
+- ⚠️ Thử picker trên điện thoại thật + Drive trong picker: chưa có thiết bị thật (xem trên)
+
+### Kiểm tra
+- `dart format` sạch · `flutter analyze` No issues found · `flutter test` 72 test pass · `flutter build apk --debug` xanh · chạy PoC trên emulator thành công.
+
+### File bị ảnh hưởng
+- Tạo mới: `android/.../DocumentBridge.kt`, `lib/core/platform/document_bridge.dart`, `lib/core/database/snapshot.dart`, `lib/core/storage/poc/{poc_runner,poc_main}.dart`, `lib/core/storage/CLAUDE.md`, `test/core/database/snapshot_test.dart`, `test/core/platform/document_bridge_test.dart`, `test/core/storage/poc/poc_runner_test.dart`
+- Chỉnh sửa: `android/.../MainActivity.kt`, `lib/core/database/app_database.dart` (thêm `snapshotTo`)
+
+---
