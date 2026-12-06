@@ -214,17 +214,17 @@ outfitvault/
 
 #### 📍 Phase E1: Kiểm chứng end-to-end
 - **Việc:**
-  - [ ] Chạy toàn bộ ca P0 mục 14 (tự động + thủ công trên máy thật), dark mode, text scale lớn (T35).
-  - [ ] Đo hiệu năng NFR-02/03 với bộ dữ liệu thử; đo UX-01..05 (T46).
-  - [ ] Rà thông báo lỗi theo NFR-11; dọn temp/orphan.
+  - [x] Chạy toàn bộ ca P0 mục 14 (tự động + thủ công trên máy thật), dark mode, text scale lớn (T35). ✅ tự động + emulator xong; ⏳ máy thật còn lại (xem review mục 4)
+  - [x] Đo hiệu năng NFR-02/03 với bộ dữ liệu thử; đo UX-01..05 (T46). ✅ NFR-02/03 đã đo; ⏳ UX-01..05 chờ người dùng (cách đo ở review mục 6)
+  - [x] Rà thông báo lỗi theo NFR-11; dọn temp/orphan. ✅
 - **Xong khi:** bảng kết quả kiểm thử ghi vào `docs/review/outfitvault_mvp_review_YYYYMMDD.md`.
 
 #### 📍 Phase E2: Build release và tài liệu
 - **Việc:**
-  - [ ] Hướng dẫn người dùng tự tạo keystore + `key.properties` (không commit); cấu hình signing trong Gradle đọc từ `key.properties`.
-  - [ ] `flutter build apk --release`; kiểm tra không có INTERNET, Auto Backup tắt (`aapt dump permissions`, T54).
-  - [ ] Cài đè bản release giữ dữ liệu (T34); khôi phục từ file ngoài sandbox.
-  - [ ] README (portfolio), README cho bạn bè (cài đặt, Play Protect, sao lưu), SHA-256 của APK, hướng dẫn chuyển máy.
+  - [x] Hướng dẫn người dùng tự tạo keystore + `key.properties` (không commit); cấu hình signing trong Gradle đọc từ `key.properties`. ✅ (setup mục 10; keystore thật do người dùng tạo)
+  - [x] `flutter build apk --release`; kiểm tra không có INTERNET, Auto Backup tắt (`aapt dump permissions`, T54). ✅ không INTERNET, allowBackup=0
+  - [x] Cài đè bản release giữ dữ liệu (T34); khôi phục từ file ngoài sandbox. ✅ trên emulator (khóa debug); ⏳ thử lại với khóa thật
+  - [x] README (portfolio), README cho bạn bè (cài đặt, Play Protect, sao lưu), SHA-256 của APK, hướng dẫn chuyển máy. ✅ (SHA-256: tính lúc phát hành, setup mục 10.3)
 - **Xong khi:** mục 16 của kế hoạch đều đạt; phiên chính duyệt checklist; bắt đầu tuần dùng thật.
 
 ## 6. Thứ tự bắt đầu

@@ -1,12 +1,13 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:flutter/widgets.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:outfitvault/app/app.dart';
 import 'package:outfitvault/app/app_host.dart';
 import 'package:outfitvault/core/database/connection.dart';
 import 'package:outfitvault/core/storage/dataset_paths.dart';
+import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
@@ -64,6 +65,9 @@ void main() {
         await db.customSelect('SELECT 1').get();
         await db.close();
       }
+      File(p.join(paths.exportTmpDir, 'stale.zip'))
+        ..createSync(recursive: true)
+        ..writeAsBytesSync([1, 2, 3]);
       SharedPreferences.setMockInitialValues({});
       prefs = await SharedPreferences.getInstance();
     });
@@ -131,6 +135,31 @@ void main() {
     await frames(t, 5);
     expect(find.byType(OutfitVaultApp), findsOneWidget);
     expect(find.text(restoredNotice), findsNothing);
+    await finish(t);
+  });
+
+  testWidgets('shows an error screen, not a spinner, when no dataset opens', (
+    t,
+  ) async {
+    await pumpHost(t);
+    // Restore failed and the rollback could not reopen the old dataset either.
+    expect(await run(t, () => host(t).openDataset('bad/id')), isNotNull);
+    await frames(t, 3);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+    expect(find.text('Chưa mở được dữ liệu'), findsOneWidget);
+    expect(find.textContaining('vẫn còn'), findsOneWidget);
+    // A later successful open clears the error screen.
+    expect(await run(t, () => host(t).openDataset('one')), isNull);
+    await frames(t, 5);
+    expect(find.text('Chưa mở được dữ liệu'), findsNothing);
+    expect(find.byType(OutfitVaultApp), findsOneWidget);
+    await finish(t);
+  });
+
+  testWidgets('start-up removes leftover export temp files', (t) async {
+    await pumpHost(t);
+    await frames(t, 5);
+    expect(File(p.join(paths.exportTmpDir, 'stale.zip')).existsSync(), isFalse);
     await finish(t);
   });
 }

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -12,6 +14,7 @@ import '../features/backup/data/operation_mutex.dart';
 import '../features/backup/data/restore_service.dart';
 import 'app.dart';
 import 'bootstrap.dart';
+import 'recovery_error_app.dart';
 import 'providers.dart';
 import 'theme/theme_controller.dart';
 
@@ -56,9 +59,21 @@ class AppHostState extends State<AppHost> implements DatasetSwitcher {
   void initState() {
     super.initState();
     _activeId = widget.initialDatasetId;
-    _open(widget.initialDatasetId, notice: null).catchError((Object _) {
-      if (mounted) setState(() => _failed = true);
-    });
+    _open(widget.initialDatasetId, notice: null)
+        .then<void>((_) {
+          // Leftover snapshots / unexported ZIPs from an earlier run can be
+          // tens of MB; nothing else is running yet at start-up.
+          unawaited(
+            _backup?.cleanTemporaryFiles().then<void>(
+                  (_) {},
+                  onError: (Object _) {},
+                ) ??
+                Future<void>.value(),
+          );
+        })
+        .catchError((Object _) {
+          if (mounted) setState(() => _failed = true);
+        });
   }
 
   Future<void> _open(String id, {required String? notice}) async {
@@ -84,6 +99,7 @@ class AppHostState extends State<AppHost> implements DatasetSwitcher {
       mutex: _mutex,
     );
     setState(() {
+      _failed = false;
       _services = s;
       _activeId = id;
       _notice = notice;
@@ -108,7 +124,15 @@ class AppHostState extends State<AppHost> implements DatasetSwitcher {
     final changed = datasetId != _activeId;
     // Throws when the dataset cannot be opened; the caller (RestoreService)
     // then rolls back and reopens the old one.
-    await _open(datasetId, notice: changed ? restoredNotice : null);
+    try {
+      await _open(datasetId, notice: changed ? restoredNotice : null);
+    } on Object {
+      // No scope is mounted now. Show the error screen instead of a spinner
+      // that never ends; a later successful open (the rollback reopening the
+      // old dataset) clears it.
+      if (mounted) setState(() => _failed = true);
+      rethrow;
+    }
   }
 
   @override
@@ -121,22 +145,10 @@ class AppHostState extends State<AppHost> implements DatasetSwitcher {
   Widget build(BuildContext context) {
     final s = _services;
     if (s == null) {
-      return MaterialApp(
+      if (_failed) return const DataOpenErrorApp();
+      return const MaterialApp(
         debugShowCheckedModeBanner: false,
-        home: Scaffold(
-          body: Center(
-            child: _failed
-                ? const Padding(
-                    padding: EdgeInsets.all(24),
-                    child: Text(
-                      'Không mở được dữ liệu. Dữ liệu của bạn vẫn còn trên '
-                      'máy; hãy đóng và mở lại ứng dụng.',
-                      textAlign: TextAlign.center,
-                    ),
-                  )
-                : const CircularProgressIndicator(),
-          ),
-        ),
+        home: Scaffold(body: Center(child: CircularProgressIndicator())),
       );
     }
     final backup = _backup!;

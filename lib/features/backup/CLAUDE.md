@@ -7,7 +7,7 @@ Sao lưu & khôi phục (spec 9). Review bắt buộc bởi Opus phiên chính t
 - `data/` `backup_service.dart` (tạo ZIP, export, share, overview), `operation_mutex.dart`, `export_marker.dart`, `backup_share_launcher.dart` (MethodChannel `outfitvault/backup_share` ↔ `BackupShareBridge.kt`).
 - `application/backup_providers.dart`: `backupServiceProvider` **phải được bootstrap override** (một instance duy nhất, giữ mutex dùng chung với restore).
 - `presentation/backup_screen.dart`: route `/settings/backup`. Lối vào từ Settings do Phiên B thêm (chỉ `context.push('/settings/backup')`).
-- `debug/backup_debug_main.dart`: thử trên máy (`flutter build apk --debug -t …` với applicationId khác để không đè app thật).
+- (Đã xoá ở Phiên E) lối vào debug `debug/backup_debug_main.dart`; kill giữa chừng được phủ bằng `SimulatedKill` trong test.
 
 ## Bất biến (đừng phá)
 - Một thao tác một lúc (`OperationMutex.tryAcquire`, không xếp hàng). Người gọi thứ hai nhận `BackupFailure.busy`.
@@ -27,7 +27,7 @@ Sao lưu & khôi phục (spec 9). Review bắt buộc bởi Opus phiên chính t
 ## Recovery (D3)
 - `data/restore_journal.dart`: `operation_journal.json` (stage `preparing` → `prepared` → `switching`, ghi atomic, xoá khi restore xong hoặc rollback xong). `recoverInterruptedRestore(paths)` **bootstrap phải gọi trước khi mở DB** (trước `readOrCreate`): pointer = dataset mới và nó nguyên vẹn → hoàn tất; ngược lại → pointer về dataset cũ, xoá dataset dở; journal/pointer không đọc được hoặc pointer trỏ dataset thứ ba → `needsAttention`, không xoá gì.
 - `DatasetCleaner(paths).cleanup()` gọi sau recovery: giữ dataset trước đó (ghi trong `restore_info.previousDatasetId`) 7 ngày để quay lại, xoá dataset không-active còn lại; không làm gì nếu còn journal hoặc dataset active không nguyên vẹn.
-- `SimulatedKill` (ném từ `phaseHook`) giả lập process bị kill: `apply` không rollback. Debug entry đọc `<root>/debug_stop_phase` rồi `exit(9)` đúng pha đó.
+- `SimulatedKill` (ném từ `phaseHook`) giả lập process bị kill: `apply` không rollback. Lối vào debug đọc `debug_stop_phase` đã bị xoá.
 
 ## Share (FileProvider)
 ZIP chia sẻ nằm ở `<root>/export_tmp/share/` và FileProvider (`${applicationId}.backupshare`) chỉ lộ đúng thư mục đó. `<root>` phải là `getApplicationSupportDirectory()` (= `filesDir` trên Android); nếu bootstrap dùng thư mục gốc khác thì share sẽ báo `ERR_BAD_PATH`. File share quá 24 giờ bị dọn ở lần thao tác kế tiếp.
