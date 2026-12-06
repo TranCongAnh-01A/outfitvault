@@ -3,7 +3,7 @@
 > File này là **mục lục trung tâm**, giúp AI (và người mới) nắm nhanh toàn bộ cấu trúc tài liệu của dự án.
 > ⚠️ File nằm trong danh sách file tên cố định (WORKING_RULES 1.3) — **luôn ghi đè/cập nhật trực tiếp**, không đính kèm ngày tháng.
 
-**Cập nhật lần cuối:** 2026-12-06 17:40
+**Cập nhật lần cuối:** 2026-12-06 17:50
 
 ---
 
@@ -14,13 +14,15 @@
 | Bối cảnh dự án | Mục tiêu, tech stack, ràng buộc nghiệp vụ | [./PROJECT_CONTEXT.md](./PROJECT_CONTEXT.md) |
 | Rule cục bộ | Rule riêng, ưu tiên cao nhất | [./LOCAL_RULE.md](./LOCAL_RULE.md) |
 | Onboarding | Tài liệu cho thành viên mới | [./ONBOARDING.md](./ONBOARDING.md) |
+| Kiến trúc | Các phần của app và cách chúng nối với nhau | [./ARCHITECTURE.md](./ARCHITECTURE.md) |
+| Cài đặt & chạy | Cài môi trường, chạy, test, build | [./outfitvault_setup.md](./outfitvault_setup.md) |
 
 ## 2. Rule Con theo Module
 > Dự án dùng `CLAUDE.md` trong từng thư mục module (`lib/features/<feature>/CLAUDE.md`, `lib/core/<phần>/CLAUDE.md`) thay cho `local_instructions/rules/`. Các file này được tạo khi module được làm.
 
 | File | Phạm vi áp dụng | Trạng thái |
 |---|---|---|
-| `CLAUDE.md` (gốc repo) | Cả dự án: lệnh chạy/test/build, bản đồ thư mục | Phiên 0 tạo |
+| `CLAUDE.md` (gốc repo) | Cả dự án: lệnh chạy/test/build, bản đồ thư mục | Đã có |
 | `lib/core/database/CLAUDE.md` | Schema, migration, trigger | Phiên A tạo |
 | `lib/features/backup/CLAUDE.md` | Sao lưu/khôi phục | Phiên D tạo |
 
@@ -30,6 +32,7 @@
 | `outfitvault_spec_20261206.md` | 2026-12-06 | Đặc tả + kế hoạch của người dùng (bản 1.2, Claude chỉ đọc) | [./spec/outfitvault_spec_20261206.md](./spec/outfitvault_spec_20261206.md) |
 | `outfitvault_analysis_20261206.md` | 2026-12-06 | Phân tích kế hoạch: phiên 0, A–E, phase, nhánh | [./plan/outfitvault_analysis_20261206.md](./plan/outfitvault_analysis_20261206.md) |
 | `adr/0001-stack.md` | 2026-12-06 | Chọn Flutter + Riverpod + Drift | [./adr/0001-stack.md](./adr/0001-stack.md) |
+| `log_20261206_phien0.md` | 2026-12-06 | Nhật ký Phiên 0 Setup | [./log/log_20261206_phien0.md](./log/log_20261206_phien0.md) |
 
 ## 4. Cấu trúc Thư mục Tổng quan
 > 💡 **Quy hoạch tài liệu:** mỗi loại tài liệu có thư mục riêng (xem `WORKING_RULES.md` mục 1.1).
@@ -37,6 +40,8 @@
 docs/
 ├── adr/                    # Quyết định kiến trúc (ADR)
 │   └── 0001-stack.md
+├── ARCHITECTURE.md         # Kiến trúc app
+├── outfitvault_setup.md    # Cài đặt & chạy
 ├── audit/                  # Báo cáo kiểm toán bảo mật/hiệu năng
 │   └── TEMPLATE_audit_YYYYMMDD.md
 ├── explain/                # Giải thích chi tiết logic code
@@ -44,6 +49,7 @@ docs/
 ├── local_instructions/
 │   └── scripts/            # Script Claude viết cho dự án
 ├── log/                    # Nhật ký theo phiên
+│   ├── log_20261206_phien0.md
 │   └── TEMPLATE_log_YYYYMMDD.md
 ├── misc/                   # Tài liệu khác
 │   └── TEMPLATE_file.md

@@ -2,7 +2,7 @@
 
 > ⚠️ File nằm trong danh sách file tên cố định (WORKING_RULES 1.3) — **luôn ghi đè/cập nhật trực tiếp**, không đính kèm ngày tháng.
 
-**Cập nhật lần cuối:** 2026-12-06 17:40
+**Cập nhật lần cuối:** 2026-12-06 17:50
 
 ---
 
@@ -19,7 +19,7 @@
   - Đổi điện thoại vẫn khôi phục được từ file sao lưu trên Drive.
 - **Đối tượng người dùng:** Chủ dự án. Sau một tuần dùng thật, chia APK cho nhóm nhỏ bạn bè (dưới 10 người, không phải lập trình viên). Mỗi máy là một bộ dữ liệu riêng, không chia sẻ hay đồng bộ giữa người dùng.
 - **Phân phối:** APK Android ký release, phát thủ công (GitHub Releases riêng tư hoặc link Drive) kèm SHA-256 và ghi chú thay đổi. Không cần Play Store.
-- **Trạng thái hiện tại:** Đã phân tích kế hoạch ([analysis](./plan/outfitvault_analysis_20261206.md)). **Phiên 0 (Setup) đang chạy** trên `main`. Chưa có tính năng nào.
+- **Trạng thái hiện tại:** Đã phân tích kế hoạch ([analysis](./plan/outfitvault_analysis_20261206.md)). **Phiên 0 (Setup) đã xong** (commit `79c69f9`): app Flutter khởi tạo, analyze/test/build debug xanh, chạy được trên emulator. Chưa có tính năng nào. Tiếp theo: Phiên A (`feat/data`) song song với Phiên B phase B1 (`feat/app`).
 
 ### 1.1. Thuật ngữ
 | Thuật ngữ | Nghĩa |
@@ -36,16 +36,16 @@
 ## 2. Tech Stack
 | Tầng | Công nghệ | Phiên bản | Ghi chú |
 |---|---|---|---|
-| App | Flutter stable + Dart, Material 3 tùy biến, chỉ Android (iOS ngoài MVP) | pin ở Phiên 0 | [ADR 0001](./adr/0001-stack.md) |
-| State / điều hướng | flutter_riverpod, go_router | pin ở Phiên 0 | |
-| Database | drift + sqlite3 (cần `VACUUM INTO`), build_runner, drift_dev (schema dump, test migration) | pin ở Phiên 0 | |
-| Lưu trữ / ảnh | path_provider, path, image_picker (Photo Picker), image (nén, EXIF) | pin ở Phiên 0 | image_cropper chỉ khi cắt ảnh vào MVP |
-| Khác | url_launcher, uuid, crypto (SHA-256), archive (ZIP streaming), shared_preferences (chỉ theme/UI) | pin ở Phiên 0 | |
+| App | Flutter stable + Dart, Material 3 tùy biến, chỉ Android (iOS ngoài MVP) | Flutter 3.41.6, Dart 3.11.4 | [ADR 0001](./adr/0001-stack.md) |
+| State / điều hướng | flutter_riverpod, go_router | flutter_riverpod 2.6.1 (3.x vướng `meta` của Flutter) | |
+| Database | drift + sqlite3 (cần `VACUUM INTO`), build_runner, drift_dev (schema dump, test migration) | drift 2.32.0, drift_dev 2.34.0, sqlite3 3.1.5 (Phiên A phải chứng minh `VACUUM INTO`) | |
+| Lưu trữ / ảnh | path_provider, path, image_picker (Photo Picker), image (nén, EXIF) | xem `pubspec.lock` | image_cropper chỉ khi cắt ảnh vào MVP |
+| Khác | url_launcher, uuid, crypto (SHA-256), archive (ZIP streaming), shared_preferences (chỉ theme/UI) | xem `pubspec.lock` | |
 | Native | Kotlin MethodChannel: `DocumentBridge` (SAF, 2 hàm copy streaming), `ShareIntentBridge` | — | |
 | Test | flutter_test, integration_test, test thủ công trên máy thật | — | |
 | Backend / DevOps | Không backend, không Firebase. GitHub Actions CI (format, analyze, test, build) | — | |
 
-**Môi trường máy dev:** Flutter tại `C:\src\flutter`, Android SDK, Java đã có; có điện thoại Android thật để test qua USB.
+**Môi trường máy dev:** Flutter tại `C:\src\flutter`, Android SDK 36.1, JDK 21 (target JVM 17), AGP 8.11.1, Gradle 8.14, Kotlin 2.2.20; emulator `giank_shot`; targetSdk 36; có điện thoại Android thật (chưa cắm thử). Cách cài/chạy: [outfitvault_setup.md](./outfitvault_setup.md).
 
 ## 3. Kiến trúc Tổng quan
 - **Mô hình kiến trúc:** Local-first, feature-first, phân lớp tinh gọn: Widgets → Riverpod controllers → use case/repository → Drift/SQLite + kho ảnh local. Chỉ tạo lớp `domain/ data/ presentation/` trong feature khi thật sự cần. Wishlist/Wardrobe là query, không có bảng riêng.
@@ -131,7 +131,7 @@ Ai được sửa thư mục nào: xem mục 3 của [bản phân tích](./plan/
 ## 6. Danh sách Module/Tính năng Chính
 | Module | Mô tả | Ưu tiên | Phiên | Trạng thái |
 |---|---|---|---|---|
-| Foundation (M01) | Scaffold, công cụ kiểm tra, CI | P0 | 0 | Đang làm |
+| Foundation (M01) | Scaffold, công cụ kiểm tra, CI | P0 | 0 | Xong (còn bật 2 hook) |
 | Lớp dữ liệu (M01) | Drift schema, ảnh, dataset, GC, DocumentBridge, PoC snapshot | P0 | A | Chưa làm |
 | Outfits / Product Library / Slots (M02–M04) | CRUD, dùng chung món, tạo bản sao biến thể | P0 | B | Chưa làm |
 | Wishlist/Wardrobe (M05) | Sở hữu, ẩn, chi phí, tiến độ | P0 | B | Chưa làm |
