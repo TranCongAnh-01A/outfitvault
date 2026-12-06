@@ -1,23 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
-void main() {
-  runApp(const ProviderScope(child: OutfitVaultApp()));
-}
+import 'app/app.dart';
+import 'app/theme/theme_controller.dart';
 
-/// Khung app tối thiểu của Phiên 0. Giao diện thật do Phiên B làm.
-class OutfitVaultApp extends StatelessWidget {
-  const OutfitVaultApp({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'OutfitVault',
-      theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(seedColor: Colors.indigo),
-        useMaterial3: true,
-      ),
-      home: const Scaffold(body: Center(child: Text('OutfitVault'))),
-    );
-  }
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  final prefs = await SharedPreferences.getInstance();
+  runApp(
+    ProviderScope(
+      overrides: [sharedPreferencesProvider.overrideWithValue(prefs)],
+      child: const OutfitVaultApp(),
+    ),
+  );
 }
