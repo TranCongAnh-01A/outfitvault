@@ -11,7 +11,7 @@ enum RestoreFailure {
     'File sao lưu bị lỗi hoặc thiếu dữ liệu nên không dùng được. Dữ liệu hiện tại không bị thay đổi, hãy thử tải lại file hoặc dùng bản sao lưu khác.',
   ),
   unsafe(
-    'File sao lưu có nội dung không an toàn nên đã bị từ chối. Dữ liệu hiện tại không bị thay đổi.',
+    'Không đọc được file này (có thể bị hỏng hoặc không phải bản sao lưu của OutfitVault). Dữ liệu của bạn vẫn nguyên vẹn, hãy chọn file khác.',
   ),
   tooLarge(
     'File sao lưu quá lớn so với giới hạn của ứng dụng. Dữ liệu hiện tại không bị thay đổi.',

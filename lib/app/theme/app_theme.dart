@@ -14,6 +14,14 @@ ThemeData buildTheme(Brightness brightness) {
     onSecondary: AppColors.light.textPrimary,
     error: c.error,
     onError: brightness == Brightness.light ? Colors.white : Colors.black,
+    // Explicit containers: the defaults fall back to `error` itself, which put
+    // dark text on dark red (UX-09).
+    errorContainer: brightness == Brightness.light
+        ? const Color(0xFFF6E1DE)
+        : const Color(0xFF4A2626),
+    onErrorContainer: brightness == Brightness.light
+        ? const Color(0xFF5A1C1C)
+        : const Color(0xFFFFDAD5),
     surface: c.surface,
     onSurface: c.textPrimary,
     onSurfaceVariant: c.textSecondary,
