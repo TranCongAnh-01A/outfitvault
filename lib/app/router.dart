@@ -5,6 +5,12 @@ import '../features/outfits/presentation/outfits_screen.dart';
 import '../features/settings/presentation/settings_screen.dart';
 import '../features/wardrobe/presentation/wardrobe_screen.dart';
 import '../features/wishlist/presentation/wishlist_screen.dart';
+import '../features/outfits/presentation/outfit_create_screen.dart';
+import '../features/outfits/presentation/outfit_detail_screen.dart';
+import '../features/outfits/presentation/outfit_edit_screen.dart';
+import '../features/products/presentation/product_detail_screen.dart';
+import '../features/products/presentation/product_form_screen.dart';
+import '../features/products/presentation/product_picker_screen.dart';
 import 'shell.dart';
 
 GoRouter createRouter() => GoRouter(
@@ -37,6 +43,35 @@ GoRouter createRouter() => GoRouter(
       ],
     ),
     GoRoute(path: '/settings', builder: (_, _) => const SettingsScreen()),
+    GoRoute(
+      path: '/outfits/new',
+      builder: (_, _) => const OutfitCreateScreen(),
+    ),
+    GoRoute(
+      path: '/outfits/:id',
+      builder: (_, s) => OutfitDetailScreen(outfitId: s.pathParameters['id']!),
+    ),
+    GoRoute(
+      path: '/outfits/:id/edit',
+      builder: (_, s) => OutfitEditScreen(outfitId: s.pathParameters['id']!),
+    ),
+    GoRoute(
+      path: '/products/pick',
+      builder: (_, s) => ProductPickerScreen(slotLabel: s.extra as String?),
+    ),
+    GoRoute(
+      path: '/products/new',
+      builder: (_, s) => ProductFormScreen(suggestionLabel: s.extra as String?),
+    ),
+    GoRoute(
+      path: '/products/:id',
+      builder: (_, s) =>
+          ProductDetailScreen(productId: s.pathParameters['id']!),
+    ),
+    GoRoute(
+      path: '/products/:id/edit',
+      builder: (_, s) => ProductFormScreen(productId: s.pathParameters['id']!),
+    ),
     // routes: C
     // routes: D
   ],

@@ -1,0 +1,224 @@
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../../app/providers.dart';
+import '../../../app/theme/app_colors.dart';
+import '../../../core/utils/money.dart';
+import '../../../core/utils/url_utils.dart';
+import '../../../core/widgets/feedback.dart';
+import '../../../core/widgets/media_image.dart';
+
+/// Create (productId == null) or edit a product. Pops the product id.
+class ProductFormScreen extends ConsumerStatefulWidget {
+  const ProductFormScreen({super.key, this.productId, this.suggestionLabel});
+
+  final String? productId;
+  final String? suggestionLabel;
+
+  @override
+  ConsumerState<ProductFormScreen> createState() => _ProductFormScreenState();
+}
+
+class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
+  final _title = TextEditingController();
+  final _url = TextEditingController();
+  final _price = TextEditingController();
+  final _notes = TextEditingController();
+  String? _categoryId;
+  String? _imagePath;
+  bool _loaded = false;
+  bool _saving = false;
+  String? _urlError;
+  String? _priceError;
+
+  bool get _isEdit => widget.productId != null;
+
+  @override
+  void dispose() {
+    _title.dispose();
+    _url.dispose();
+    _price.dispose();
+    _notes.dispose();
+    super.dispose();
+  }
+
+  Future<void> _pick() async {
+    final path = await guarded(
+      context,
+      () => ref.read(photoPickerProvider).pickImage(),
+    );
+    if (path != null && mounted) setState(() => _imagePath = path);
+  }
+
+  Future<void> _save() async {
+    final urlText = _url.text.trim();
+    final price = parseVnd(_price.text);
+    setState(() {
+      _urlError = urlText.isNotEmpty && !isValidHttpUrl(urlText)
+          ? 'Link phải bắt đầu bằng http:// hoặc https://'
+          : null;
+      _priceError = price == -1 ? 'Giá phải là số không âm' : null;
+    });
+    if (_urlError != null || _priceError != null) return;
+    if (!_isEdit && _imagePath == null && urlText.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Hãy chọn ảnh hoặc dán link mua.')),
+      );
+      return;
+    }
+    setState(() => _saving = true);
+    final repo = ref.read(productRepositoryProvider);
+    final id = await guarded(context, () async {
+      final String id;
+      if (_isEdit) {
+        id = widget.productId!;
+        await repo.update(
+          id,
+          title: _title.text,
+          url: urlText,
+          referencePriceVnd: price,
+          categoryId: _categoryId,
+          notes: _notes.text,
+        );
+        if (_imagePath != null) await repo.setImage(id, _imagePath!);
+      } else {
+        id = await repo.create(
+          title: _title.text,
+          imagePath: _imagePath,
+          url: urlText,
+          referencePriceVnd: price,
+          categoryId: _categoryId,
+          notes: _notes.text,
+          suggestionLabel: widget.suggestionLabel,
+        );
+      }
+      return id;
+    });
+    if (!mounted) return;
+    if (id == null) {
+      setState(() => _saving = false);
+    } else {
+      context.pop(id);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final categories = ref.watch(categoriesProvider).valueOrNull ?? const [];
+    final existing = _isEdit
+        ? ref.watch(productDetailProvider(widget.productId!)).valueOrNull
+        : null;
+    if (existing != null && !_loaded) {
+      _loaded = true;
+      final p = existing.product;
+      _title.text = p.title;
+      _url.text = existing.url ?? '';
+      _price.text = p.referencePriceVnd?.toString() ?? '';
+      _notes.text = p.notes ?? '';
+      _categoryId = p.categoryId;
+    }
+    final Widget image;
+    if (_imagePath != null) {
+      image = Image.file(File(_imagePath!), fit: BoxFit.cover);
+    } else if (existing?.mediaId != null) {
+      image = MediaThumb(mediaId: existing!.mediaId);
+    } else {
+      image = const Center(
+        child: Icon(Icons.add_photo_alternate_outlined, size: 40),
+      );
+    }
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(_isEdit ? 'Sửa món đồ' : 'Thêm món đồ'),
+        actions: [
+          TextButton(
+            onPressed: _saving ? null : _save,
+            child: const Text('Lưu'),
+          ),
+        ],
+      ),
+      body: ListView(
+        padding: const EdgeInsets.all(Space.l),
+        children: [
+          Align(
+            alignment: Alignment.centerLeft,
+            child: SizedBox(
+              width: 140,
+              height: 180,
+              child: InkWell(
+                onTap: _saving ? null : _pick,
+                borderRadius: BorderRadius.circular(16),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(16),
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      border: Border.all(
+                        color: Theme.of(context).colorScheme.outline,
+                      ),
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                    child: image,
+                  ),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: Space.l),
+          TextField(
+            controller: _url,
+            keyboardType: TextInputType.url,
+            decoration: InputDecoration(
+              labelText: 'Link mua',
+              hintText: 'Dán link sản phẩm',
+              errorText: _urlError,
+            ),
+          ),
+          const SizedBox(height: Space.m),
+          TextField(
+            controller: _title,
+            decoration: InputDecoration(
+              labelText: 'Tên (không bắt buộc)',
+              helperText: _isEdit ? null : 'Để trống thì app tự đặt tên gợi ý.',
+            ),
+          ),
+          const SizedBox(height: Space.m),
+          TextField(
+            controller: _price,
+            keyboardType: TextInputType.number,
+            decoration: InputDecoration(
+              labelText: 'Giá tham khảo (đ)',
+              errorText: _priceError,
+            ),
+          ),
+          const SizedBox(height: Space.m),
+          DropdownButtonFormField<String?>(
+            initialValue: categories.any((c) => c.id == _categoryId)
+                ? _categoryId
+                : null,
+            decoration: const InputDecoration(labelText: 'Danh mục'),
+            items: [
+              const DropdownMenuItem(value: null, child: Text('Chưa chọn')),
+              for (final c in categories)
+                DropdownMenuItem(value: c.id, child: Text(c.name)),
+            ],
+            onChanged: (v) => setState(() => _categoryId = v),
+          ),
+          const SizedBox(height: Space.m),
+          TextField(
+            controller: _notes,
+            maxLines: 3,
+            decoration: const InputDecoration(labelText: 'Ghi chú'),
+          ),
+          const SizedBox(height: Space.xl),
+          FilledButton(
+            onPressed: _saving ? null : _save,
+            child: Text(_saving ? 'Đang lưu...' : 'Lưu'),
+          ),
+        ],
+      ),
+    );
+  }
+}
