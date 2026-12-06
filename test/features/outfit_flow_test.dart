@@ -16,11 +16,10 @@ void main() {
 
       // Detail screen of the new outfit (default name, no slots yet).
       expect(find.textContaining('Outfit – '), findsWidgets);
-      await tester.tap(find.text('Thêm món'));
+      await tester.tap(find.text('Thêm món đồ'));
       await tester.pumpAndSettle();
-      await tester.tap(find.widgetWithText(ChoiceChip, 'Áo'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.widgetWithText(FilledButton, 'Thêm'));
+      // One tap on a position goes straight to the picker (UX-10).
+      await tester.tap(find.widgetWithText(ActionChip, 'Áo'));
       await tester.pumpAndSettle();
 
       // Picker opens right away; create a new product from a link only.
@@ -36,7 +35,9 @@ void main() {
 
       // Back on the detail screen, slot shows the new product.
       expect(find.textContaining('Áo – '), findsOneWidget);
-      expect(find.text('Chưa chọn món'), findsNothing);
+      expect(find.text('Chưa chọn món đồ, chạm để chọn'), findsNothing);
+      // UX-03: the row shows the status of the item.
+      expect(find.text('Muốn mua'), findsOneWidget);
       expect(await f.count('products'), 1);
       expect(await tester.runAsync(() => f.count('slot_options')), 1);
     },

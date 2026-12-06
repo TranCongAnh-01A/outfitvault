@@ -8,9 +8,21 @@ import '../../../core/utils/search_key.dart';
 import '../../../core/utils/url_utils.dart';
 
 class OutfitListItem {
-  const OutfitListItem({required this.outfit, this.coverMediaId});
+  const OutfitListItem({
+    required this.outfit,
+    this.coverMediaId,
+    this.requiredTotal = 0,
+    this.requiredOwned = 0,
+  });
   final Outfit outfit;
   final String? coverMediaId;
+
+  /// Required slots, and those whose main product is owned (spec 4.4), for
+  /// the progress badge on the Home grid (UX-18).
+  final int requiredTotal;
+  final int requiredOwned;
+
+  bool get readyToWear => requiredTotal > 0 && requiredOwned == requiredTotal;
 }
 
 /// One slot with its main product (MVP: at most one) for the detail screen.
@@ -83,10 +95,25 @@ class OutfitRepository {
   Stream<List<OutfitListItem>> watchAll() {
     return db
         .customSelect(
-          'SELECT o.*, (SELECT oi.media_id FROM outfit_images oi '
-          'WHERE oi.outfit_id = o.id ORDER BY oi.position LIMIT 1) AS cover '
-          'FROM outfits o ORDER BY o.created_at DESC',
-          readsFrom: {db.outfits, db.outfitImages},
+          '''
+SELECT o.*,
+  (SELECT oi.media_id FROM outfit_images oi WHERE oi.outfit_id = o.id
+     ORDER BY oi.position LIMIT 1) AS cover,
+  (SELECT COUNT(*) FROM outfit_slots s
+     WHERE s.outfit_id = o.id AND s.is_required = 1) AS req_total,
+  (SELECT COUNT(*) FROM outfit_slots s
+     JOIN slot_options so ON so.slot_id = s.id AND so.is_primary = 1
+     JOIN products p ON p.id = so.product_id
+     WHERE s.outfit_id = o.id AND s.is_required = 1
+       AND p.purchase_status = 'owned') AS req_owned
+FROM outfits o ORDER BY o.created_at DESC''',
+          readsFrom: {
+            db.outfits,
+            db.outfitImages,
+            db.outfitSlots,
+            db.slotOptions,
+            db.products,
+          },
         )
         .watch()
         .map(
@@ -95,6 +122,8 @@ class OutfitRepository {
               OutfitListItem(
                 outfit: db.outfits.map(r.data),
                 coverMediaId: r.readNullable<String>('cover'),
+                requiredTotal: r.read<int>('req_total'),
+                requiredOwned: r.read<int>('req_owned'),
               ),
           ],
         );

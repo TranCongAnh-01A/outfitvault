@@ -56,7 +56,7 @@ class OutfitDetailScreen extends ConsumerWidget {
               } else if (v == 'delete') {
                 final ok = await confirm(
                   context,
-                  title: 'Xóa bộ đồ?',
+                  title: 'Xóa bộ đồ “${outfit.title}”?',
                   message:
                       'Các món đồ trong thư viện vẫn được giữ lại. Ảnh bộ đồ sẽ bị xóa khi không còn nơi nào dùng.',
                   action: 'Xóa',
@@ -75,13 +75,20 @@ class OutfitDetailScreen extends ConsumerWidget {
         ],
       ),
       body: ListView(
-        padding: const EdgeInsets.only(bottom: Space.xxl),
+        // Keep the last button clear of the gesture bar (UX-05).
+        padding: EdgeInsets.only(
+          bottom: Space.xxl + MediaQuery.paddingOf(context).bottom,
+        ),
         children: [
           if (detail.coverMediaId != null)
             GestureDetector(
               onTap: () => openImageViewer(context, detail.coverMediaId!),
               child: SizedBox(
-                height: 360,
+                // ~30% of the screen so the item list stays in view (UX-05).
+                height: (MediaQuery.sizeOf(context).height * 0.3).clamp(
+                  140.0,
+                  320.0,
+                ),
                 child: MediaThumb(
                   mediaId: detail.coverMediaId,
                   fit: BoxFit.cover,
@@ -118,7 +125,7 @@ class OutfitDetailScreen extends ConsumerWidget {
             child: OutlinedButton.icon(
               onPressed: () => _addSlot(context, ref),
               icon: const Icon(Icons.add),
-              label: const Text('Thêm món'),
+              label: const Text('Thêm món đồ'),
             ),
           ),
         ],
@@ -157,7 +164,6 @@ class _AddSlotDialog extends ConsumerStatefulWidget {
 
 class _AddSlotDialogState extends ConsumerState<_AddSlotDialog> {
   final _controller = TextEditingController();
-  String? _categoryId;
 
   @override
   void dispose() {
@@ -169,33 +175,31 @@ class _AddSlotDialogState extends ConsumerState<_AddSlotDialog> {
   Widget build(BuildContext context) {
     final categories = ref.watch(categoriesProvider).valueOrNull ?? const [];
     return AlertDialog(
-      title: const Text('Thêm món'),
+      title: const Text('Món đồ ở vị trí nào?'),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          TextField(
-            controller: _controller,
-            autofocus: true,
-            decoration: const InputDecoration(
-              labelText: 'Tên vị trí',
-              hintText: 'Ví dụ: Áo ngoài, Giày',
-            ),
-          ),
-          const SizedBox(height: Space.m),
+          const Text('Chạm một vị trí để chọn món đồ ngay:'),
+          const SizedBox(height: Space.s),
           Wrap(
             spacing: Space.s,
             children: [
               for (final c in categories)
-                ChoiceChip(
+                ActionChip(
                   label: Text(c.name),
-                  selected: _categoryId == c.id,
-                  onSelected: (_) => setState(() {
-                    _categoryId = c.id;
-                    _controller.text = c.name;
-                  }),
+                  onPressed: () =>
+                      Navigator.pop(context, (label: c.name, categoryId: c.id)),
                 ),
             ],
+          ),
+          const SizedBox(height: Space.m),
+          TextField(
+            controller: _controller,
+            decoration: const InputDecoration(
+              labelText: 'Hoặc gõ tên vị trí khác',
+              hintText: 'Ví dụ: Áo ngoài, Túi',
+            ),
           ),
         ],
       ),
@@ -207,9 +211,9 @@ class _AddSlotDialogState extends ConsumerState<_AddSlotDialog> {
         FilledButton(
           onPressed: () => Navigator.pop(context, (
             label: _controller.text,
-            categoryId: _categoryId,
+            categoryId: null,
           )),
-          child: const Text('Thêm'),
+          child: const Text('Tiếp tục'),
         ),
       ],
     );
@@ -268,7 +272,7 @@ class _MetricsBlock extends StatelessWidget {
             )
           else ...[
             Text(
-              'Đã có ${m.requiredOwned}/${m.requiredTotal} món bắt buộc',
+              'Đã có ${m.requiredOwned}/${m.requiredTotal} món đồ bắt buộc',
               style: theme.textTheme.bodyMedium,
             ),
             if (m.readyToWear)
@@ -306,104 +310,236 @@ class _SlotTile extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final repo = ref.read(outfitRepositoryProvider);
     final theme = Theme.of(context);
-    final subtitle = slot.hasProduct
-        ? '${slot.productTitle}  ·  ${formatVnd(slot.referencePriceVnd)}'
-        : 'Chưa chọn món';
-    return ListTile(
-      minVerticalPadding: Space.m,
-      leading: SizedBox(
-        width: 48,
-        height: 48,
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(8),
-          child: MediaThumb(
-            mediaId: slot.mediaId,
-            placeholderIcon: slot.hasProduct
-                ? Icons.checkroom_outlined
-                : Icons.add,
-          ),
-        ),
-      ),
-      title: Text(
-        slot.isRequired ? slot.label : '${slot.label} (không bắt buộc)',
-      ),
-      subtitle: Text(
-        subtitle,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: theme.textTheme.bodySmall?.copyWith(
-          color: slot.hasProduct ? null : theme.colorScheme.onSurfaceVariant,
-        ),
-      ),
-      onTap: () => slot.hasProduct
-          ? context.push('/products/${slot.productId}')
-          : pickProductForSlot(context, ref, slot.slotId, slot.label),
-      trailing: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (slot.url != null)
-            IconButton(
-              tooltip: 'Mở link mua',
-              icon: const Icon(Icons.open_in_new),
-              onPressed: () => openLink(context, slot.url!),
-            ),
-          PopupMenuButton<String>(
-            tooltip: 'Tùy chọn',
-            onSelected: (v) async {
-              switch (v) {
-                case 'pick':
-                  await pickProductForSlot(
-                    context,
-                    ref,
-                    slot.slotId,
-                    slot.label,
-                  );
-                case 'clear':
-                  await guarded(
-                    context,
-                    () => repo.setSlotProduct(slot.slotId, null),
-                  );
-                case 'required':
-                  await guarded(
-                    context,
-                    () => repo.setRequired(slot.slotId, !slot.isRequired),
-                  );
-                case 'up':
-                  await guarded(
-                    context,
-                    () => repo.moveSlot(outfitId, slot.slotId, -1),
-                  );
-                case 'down':
-                  await guarded(
-                    context,
-                    () => repo.moveSlot(outfitId, slot.slotId, 1),
-                  );
-                case 'delete':
-                  await guarded(context, () => repo.deleteSlot(slot.slotId));
-              }
-            },
-            itemBuilder: (_) => [
-              PopupMenuItem(
-                value: 'pick',
-                child: Text(slot.hasProduct ? 'Đổi món' : 'Chọn món'),
-              ),
-              if (slot.hasProduct)
-                const PopupMenuItem(
-                  value: 'clear',
-                  child: Text('Gỡ món khỏi vị trí này'),
+    final muted = theme.colorScheme.onSurfaceVariant;
+    final onTap = slot.hasProduct
+        ? () => context.push('/products/${slot.productId}')
+        : () => pickProductForSlot(context, ref, slot.slotId, slot.label);
+    // Name may be cut; the price never is (UX-08): it sits on its own row,
+    // full width, with the status chip that changes in place (UX-03).
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(Space.l, Space.m, Space.xs, Space.m),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SizedBox(
+                  width: 48,
+                  height: 48,
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(8),
+                    child: MediaThumb(
+                      mediaId: slot.mediaId,
+                      placeholderIcon: slot.hasProduct
+                          ? Icons.checkroom_outlined
+                          : Icons.add,
+                    ),
+                  ),
                 ),
-              PopupMenuItem(
-                value: 'required',
-                child: Text(slot.isRequired ? 'Không bắt buộc' : 'Bắt buộc'),
+                const SizedBox(width: Space.l),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        slot.isRequired
+                            ? slot.label
+                            : '${slot.label} (không bắt buộc)',
+                        style: theme.textTheme.labelLarge?.copyWith(
+                          color: muted,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        slot.hasProduct
+                            ? slot.productTitle ?? ''
+                            : 'Chưa chọn món đồ, chạm để chọn',
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: slot.hasProduct
+                            ? theme.textTheme.bodyLarge
+                            : theme.textTheme.bodyMedium?.copyWith(
+                                color: muted,
+                              ),
+                      ),
+                    ],
+                  ),
+                ),
+                _trailing(context, ref, repo),
+              ],
+            ),
+            if (slot.hasProduct)
+              Padding(
+                padding: const EdgeInsets.only(
+                  left: 48 + Space.l,
+                  right: Space.m,
+                  top: Space.xs,
+                ),
+                child: Wrap(
+                  spacing: Space.m,
+                  runSpacing: Space.xs,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Text(
+                      formatVnd(slot.referencePriceVnd),
+                      softWrap: false,
+                      style: theme.textTheme.bodyLarge?.copyWith(
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    StatusChip(
+                      productId: slot.productId!,
+                      status: slot.purchaseStatus ?? 'wishlist',
+                    ),
+                  ],
+                ),
               ),
-              if (!isFirst)
-                const PopupMenuItem(value: 'up', child: Text('Chuyển lên')),
-              if (!isLast)
-                const PopupMenuItem(value: 'down', child: Text('Chuyển xuống')),
-              const PopupMenuItem(value: 'delete', child: Text('Xóa vị trí')),
-            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _trailing(BuildContext context, WidgetRef ref, OutfitRepository repo) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (slot.url != null)
+          IconButton(
+            tooltip: 'Mở link mua',
+            icon: const Icon(Icons.open_in_new),
+            onPressed: () => openLink(context, slot.url!),
           ),
-        ],
+        PopupMenuButton<String>(
+          tooltip: 'Tùy chọn',
+          onSelected: (v) async {
+            switch (v) {
+              case 'pick':
+                await pickProductForSlot(context, ref, slot.slotId, slot.label);
+              case 'clear':
+                await guarded(
+                  context,
+                  () => repo.setSlotProduct(slot.slotId, null),
+                );
+              case 'required':
+                await guarded(
+                  context,
+                  () => repo.setRequired(slot.slotId, !slot.isRequired),
+                );
+              case 'up':
+                await guarded(
+                  context,
+                  () => repo.moveSlot(outfitId, slot.slotId, -1),
+                );
+              case 'down':
+                await guarded(
+                  context,
+                  () => repo.moveSlot(outfitId, slot.slotId, 1),
+                );
+              case 'delete':
+                await guarded(context, () => repo.deleteSlot(slot.slotId));
+            }
+          },
+          itemBuilder: (_) => [
+            PopupMenuItem(
+              value: 'pick',
+              child: Text(slot.hasProduct ? 'Đổi món đồ' : 'Chọn món đồ'),
+            ),
+            if (slot.hasProduct)
+              const PopupMenuItem(
+                value: 'clear',
+                child: Text('Bỏ món đồ khỏi vị trí này'),
+              ),
+            PopupMenuItem(
+              value: 'required',
+              child: Text(
+                slot.isRequired ? 'Đặt là không bắt buộc' : 'Đặt là bắt buộc',
+              ),
+            ),
+            if (!isFirst)
+              const PopupMenuItem(value: 'up', child: Text('Chuyển lên')),
+            if (!isLast)
+              const PopupMenuItem(value: 'down', child: Text('Chuyển xuống')),
+            const PopupMenuItem(value: 'delete', child: Text('Xóa vị trí')),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+/// Purchase status of a product as a small chip; tapping it changes the
+/// status in place (UX-03). Shared product: the change shows in every outfit.
+class StatusChip extends ConsumerWidget {
+  const StatusChip({super.key, required this.productId, required this.status});
+
+  final String productId;
+  final String status;
+
+  static const labels = {
+    'wishlist': 'Muốn mua',
+    'ordered': 'Đã đặt',
+    'owned': 'Đã có',
+  };
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
+    final owned = status == 'owned';
+    final color = owned
+        ? theme.colorScheme.tertiary
+        : theme.colorScheme.onSurfaceVariant;
+    return PopupMenuButton<String>(
+      tooltip: 'Đổi trạng thái',
+      initialValue: status,
+      onSelected: (v) => guarded(
+        context,
+        () =>
+            ref.read(productRepositoryProvider).setPurchaseStatus(productId, v),
+      ),
+      itemBuilder: (_) => [
+        for (final e in labels.entries)
+          PopupMenuItem(value: e.key, child: Text(e.value)),
+      ],
+      child: ConstrainedBox(
+        // 48dp touch target around a compact chip.
+        constraints: const BoxConstraints(minHeight: 40),
+        child: Center(
+          widthFactor: 1,
+          child: Container(
+            padding: const EdgeInsets.symmetric(
+              horizontal: Space.s,
+              vertical: 2,
+            ),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(999),
+              border: Border.all(color: color),
+              color: owned ? color.withValues(alpha: 0.12) : null,
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  owned ? Icons.check_circle : Icons.shopping_bag_outlined,
+                  size: 16,
+                  color: color,
+                ),
+                const SizedBox(width: Space.xs),
+                Flexible(
+                  child: Text(
+                    labels[status] ?? 'Muốn mua',
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.labelMedium?.copyWith(color: color),
+                  ),
+                ),
+                Icon(Icons.arrow_drop_down, size: 18, color: color),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }

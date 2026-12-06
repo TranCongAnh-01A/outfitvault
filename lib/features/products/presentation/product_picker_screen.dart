@@ -38,7 +38,18 @@ class _ProductPickerScreenState extends ConsumerState<ProductPickerScreen> {
     final products = ref.watch(productListProvider);
     final tokens = searchTokens(_query);
     return Scaffold(
-      appBar: AppBar(title: const Text('Chọn món đồ')),
+      appBar: AppBar(
+        title: const Text('Chọn món đồ'),
+        bottom: widget.slotLabel == null
+            ? null
+            : PreferredSize(
+                preferredSize: const Size.fromHeight(24),
+                child: Padding(
+                  padding: const EdgeInsets.only(bottom: Space.s),
+                  child: Text('Cho vị trí: ${widget.slotLabel}'),
+                ),
+              ),
+      ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: _createNew,
         icon: const Icon(Icons.add),
@@ -81,11 +92,28 @@ class _ProductPickerScreenState extends ConsumerState<ProductPickerScreen> {
                 }
                 return ListView.builder(
                   padding: const EdgeInsets.only(bottom: 88),
-                  itemCount: items.length,
-                  itemBuilder: (_, i) => _PickerTile(
-                    item: items[i],
-                    onTap: () => context.pop(items[i].product.id),
-                  ),
+                  itemCount: items.length + 1,
+                  itemBuilder: (_, i) {
+                    // "New item" first: the quickest path when nothing fits
+                    // (UX-10).
+                    if (i == 0) {
+                      return ListTile(
+                        leading: const SizedBox(
+                          width: 48,
+                          height: 48,
+                          child: Icon(Icons.add_circle_outline),
+                        ),
+                        title: const Text('Tạo món đồ mới'),
+                        subtitle: const Text('Bằng ảnh hoặc link mua'),
+                        onTap: _createNew,
+                      );
+                    }
+                    final item = items[i - 1];
+                    return _PickerTile(
+                      item: item,
+                      onTap: () => context.pop(item.product.id),
+                    );
+                  },
                 );
               },
             ),
@@ -105,8 +133,15 @@ class _PickerTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final host = item.url == null ? null : parseHttpUrl(item.url!);
+    final p = item.product;
     final sub = [
-      formatVnd(item.product.referencePriceVnd),
+      switch (p.purchaseStatus) {
+        'owned' => 'Đã có',
+        'ordered' => 'Đã đặt',
+        _ => 'Muốn mua',
+      },
+      formatVnd(p.referencePriceVnd),
+      if (item.outfitCount > 0) 'dùng trong ${item.outfitCount} bộ',
       if (host != null) hostLabel(host),
     ].join('  ·  ');
     return ListTile(
@@ -115,7 +150,10 @@ class _PickerTile extends StatelessWidget {
         height: 48,
         child: ClipRRect(
           borderRadius: BorderRadius.circular(8),
-          child: MediaThumb(mediaId: item.mediaId, placeholderIcon: Icons.link),
+          child: MediaThumb(
+            mediaId: item.mediaId,
+            placeholderIcon: Icons.checkroom_outlined,
+          ),
         ),
       ),
       title: Text(
