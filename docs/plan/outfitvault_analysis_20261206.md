@@ -19,6 +19,7 @@
 | Đề xuất bỏ hoặc hoãn | Không bỏ gì trong MVP. Giữ nguyên quyết định của kế hoạch: cắt ảnh cơ bản chỉ đưa vào sau khi đo UX-01. CI GitHub Actions nên có ngay từ Phiên 0 (rẻ, bắt lỗi sớm). |
 
 ### Câu hỏi cần người dùng trả lời trước khi làm
+> **Đã trả lời 2026-12-06:** (1) `io.github.tranconganh01a` → applicationId `io.github.tranconganh01a.outfitvault`; (2) minSdk 26; (3) có điện thoại Android thật; (4) keystore: người dùng tự tạo ở E2.
 1. **applicationId:** đề xuất `io.github.tranconganh01a.outfitvault` (theo tên GitHub; sau khi phát hành thì không đổi được). Đồng ý hay dùng tên khác?
 2. **minSdk:** đề xuất **26 (Android 8.0)**, phủ gần hết điện thoại đang dùng. Máy của bạn và bạn bè có máy nào cũ hơn Android 8 không?
 3. **Thiết bị thật:** bạn có điện thoại Android để bật USB debugging không? Hãng gì, Android mấy?
@@ -109,7 +110,7 @@ outfitvault/
 #### 📍 Phase 0.1: Khởi tạo dự án và lớp an toàn
 - **Việc:**
   - [ ] `flutter doctor`; ghi lại phiên bản Flutter/Dart/AGP/JDK và có thiết bị/emulator không.
-  - [ ] `flutter create --org <namespace đã chốt ở câu hỏi 1> --platforms android outfitvault` ngay tại thư mục gốc (giữ `docs/`). Đặt minSdk theo câu hỏi 2.
+  - [ ] `flutter create --org io.github.tranconganh01a --project-name outfitvault --platforms android .` ngay tại thư mục gốc (giữ `docs/`). Đặt minSdk = 26.
   - [ ] Thêm dependency MVP (mục 3) với phiên bản ổn định mới nhất trên pub.dev; `flutter pub get`.
   - [ ] `flutter_lints` + `analysis_options.yaml`, `.editorconfig`, `.githooks/pre-commit`, `.claude/settings.json` (PostToolUse format/analyze), `.github/workflows/ci.yml`.
   - [ ] Bổ sung `.gitignore`: `.claude/skills/`, `.claude/gateguard.local.json`, `.claude/worktrees/`, `drift` generated nếu cần.
