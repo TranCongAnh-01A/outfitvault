@@ -132,11 +132,11 @@ outfitvault/
 
 #### 📍 Phase A2: Ảnh và vòng đời media
 - **Việc:**
-  - [ ] `MediaStore`: nhận ảnh từ picker → staging → kiểm tra decode → áp EXIF orientation, bỏ GPS → quy tắc JPEG/PNG (mục 8) → rename tên UUID → trả mediaId để caller commit DB.
-  - [ ] Thumbnail 320–480px theo nhu cầu trong `cache/thumbnails/`, xử lý ngoài UI isolate.
-  - [ ] GC media hết tham chiếu + `GcController.pause/resume`; dọn orphan khi khởi động.
-  - [ ] Test vòng đời ảnh (T15, T51), GC không xóa ảnh đang được tham chiếu.
-- **Xong khi:** test pass; xóa ảnh nguồn không mất ảnh local (thử tay trên thiết bị).
+  - [x] ✅ `MediaStore`: nhận ảnh từ picker → staging → kiểm tra decode → áp EXIF orientation, bỏ GPS → quy tắc JPEG/PNG (mục 8) → rename tên UUID → trả mediaId để caller commit DB.
+  - [x] ✅ Thumbnail 320–480px theo nhu cầu trong `cache/thumbnails/`, xử lý ngoài UI isolate.
+  - [x] ✅ GC media hết tham chiếu + `GcController.pause/resume`; dọn orphan khi khởi động.
+  - [x] ✅ Test vòng đời ảnh (T15, T51), GC không xóa ảnh đang được tham chiếu.
+- **Xong khi:** test pass; xóa ảnh nguồn không mất ảnh local (thử tay trên thiết bị). *(Test tự động ✅; thử tay trên thiết bị gộp vào A3.)*
 
 #### 📍 Phase A3: DocumentBridge và bản thử snapshot (PoC)
 - **Việc:**

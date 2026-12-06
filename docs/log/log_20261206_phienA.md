@@ -47,3 +47,38 @@
 - Chưa có provider Riverpod cho database (thuộc bootstrap của Phiên B; dùng `openDatasetDatabase` + `ActiveDatasetStore.readOrCreate`).
 
 ---
+
+## Phiên 1 (tiếp) — Phase A2: Ảnh và vòng đời media
+
+### Tóm tắt công việc
+
+> `feat: MediaStore, thumbnail, GC media với pause/resume (Phase A2)`
+
+- `lib/core/storage/image_processor.dart`: xử lý ảnh trong isolate nền (`Isolate.run`) theo mục 8: JPEG nhỏ đứng thẳng giữ nguyên pixel và chỉ cắt các đoạn EXIF/XMP/COM (GPS); JPEG xoay EXIF hoặc quá lớn thì áp orientation, resize cạnh dài 2048px, JPEG 88%; PNG luôn giữ PNG (bỏ chunk text/EXIF; PNG quá lớn chỉ resize, vẫn PNG); PNG/WebP có alpha giữ PNG; WebP không alpha → JPEG. Từ chối: không phải ảnh, GIF/định dạng khác, file cụt (thiếu EOI/IEND), quá 32 MiB hoặc 64 MP. Ngưỡng nằm trong `MediaPolicy`.
+- `lib/core/storage/media_store.dart`: `MediaStore.importImage(sourcePath) → mediaId`: staging `staging/import/` → rename `media/<uuid>.<ext>` → insert `media_assets` (lỗi DB thì xoá file) → trả mediaId để caller commit dòng `outfit_images`/`product_images`. Tối đa 2 import cùng lúc. `fileFor(mediaId)`.
+- `lib/core/database/media_dao.dart`: `MediaDao` (insert, findById, all, findUnreferenced, deleteIfUnreferenced bằng một câu lệnh, totalBytes).
+- `lib/core/storage/thumbnail_service.dart`: thumbnail 320–480px (mặc định 360) tạo lười trong `cache/thumbnails/<mediaId>_<size>.jpg|png`, ngoài isolate UI, không chạm DB nên không đổi revision (T44); gộp các yêu cầu trùng; `removeFor`, `clear()` (cho Settings).
+- `lib/core/storage/gc_controller.dart`: `GcController.pause()` (Future, đợi lượt quét đang chạy xong) / `resume()`, đếm lồng nhau; `lib/core/storage/media_gc.dart`: `MediaGarbageCollector.collect()` xoá dòng media hết tham chiếu (DB trước, file sau) + thumbnail, file mồ côi trong `media/`, file dở trong `staging/import/`; chỉ xoá đối tượng cũ hơn `grace` (mặc định 10 phút) để không đụng ảnh vừa import mà caller chưa commit; kiểm tra pause giữa mỗi lần xoá.
+- Test: 31 test mới (image_processor + media_lifecycle) gồm T15 (xoá ảnh nguồn), T51 (PNG chữ nhỏ không bị ép JPEG), GPS/EXIF bị bỏ, orientation, GC không xoá ảnh đang tham chiếu / ảnh dùng chung, grace, pause/resume, thumbnail không đổi revision.
+
+### Quyết định và lưu ý cho phiên chính / Phiên B, D
+- Hợp đồng gọi: Phiên B tự tạo `MediaStore`, `ThumbnailService`, `MediaGarbageCollector` (cùng một `GcController`, một `MediaDao`) khi bootstrap; gọi `collect()` lúc khởi động và có thể sau khi xoá Outfit/Product. Phiên D gọi `await gc.pause()` rồi `resume()` trong `finally`.
+- Xoá dòng media bằng GC **làm tăng `data_revision`** (trigger trên `media_assets`). Chỉ xảy ra khi có media mồ côi thật; chấp nhận được, ghi để biết.
+- `decodeJpg` của package `image` đã tự áp EXIF orientation vào pixel; vì vậy hướng được đọc từ EXIF thô (`decodeJpgExif`) để quyết định phải re-encode (nếu không, byte giữ nguyên mà EXIF bị cắt sẽ làm ảnh nằm ngang).
+- Package `image` không encode WebP: "chuyển WebP lossless" ở mục 8 không làm được; PNG quá lớn chỉ resize giữ PNG.
+- Chưa thử tay trên thiết bị (xoá ảnh nguồn trong Gallery): cần màn hình debug của A3; sẽ ghi kết quả ở log A3.
+
+### Trạng thái task
+- ✅ MediaStore + quy tắc JPEG/PNG + EXIF/GPS
+- ✅ Thumbnail ngoài isolate UI
+- ✅ GC + pause/resume + dọn mồ côi
+- ✅ Test vòng đời ảnh (T15, T51)
+- 🔄 Thử tay "xoá ảnh nguồn không mất ảnh local" trên thiết bị: chuyển sang A3
+
+### Kiểm tra
+- `dart format` sạch · `flutter analyze` No issues found · `flutter test` 59 test pass.
+
+### File bị ảnh hưởng
+- Tạo mới: `lib/core/storage/{image_processor,media_store,thumbnail_service,gc_controller,media_gc}.dart`, `lib/core/database/media_dao.dart`, `test/core/storage/{image_processor_test,media_lifecycle_test}.dart`
+
+---
