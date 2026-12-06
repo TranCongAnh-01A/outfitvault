@@ -15,6 +15,10 @@ final servicesProvider = Provider<AppServices>(
   (ref) => throw UnimplementedError('servicesProvider not overridden'),
 );
 
+/// One-shot message for the shell (e.g. after a restore); the shell shows it
+/// once and sets it back to null. Seeded by `AppHost` for each new scope.
+final appNoticeProvider = StateProvider<String?>((ref) => null);
+
 final photoPickerProvider = Provider<PhotoPicker>((ref) => SystemPhotoPicker());
 
 final outfitRepositoryProvider = Provider<OutfitRepository>((ref) {

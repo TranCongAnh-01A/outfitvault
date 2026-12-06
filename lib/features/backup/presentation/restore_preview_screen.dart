@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../app/app_host.dart' show AppHostState;
 import '../../../app/theme/app_colors.dart';
 import '../application/backup_providers.dart';
 import '../data/restore_service.dart';
@@ -69,28 +70,32 @@ class _RestorePreviewScreenState extends ConsumerState<RestorePreviewScreen> {
       _busy = true;
       _error = null;
     });
+    // A failure after the old database was closed rebuilds the app scope, so
+    // this screen is gone by then; the host can still tell the user.
+    final host = context.findAncestorStateOfType<AppHostState>();
     try {
       await _service.apply(preview);
       _preview = null; // applied; nothing left to discard
+      // On success the host has already replaced the whole provider scope
+      // (this screen is gone) and the new shell shows the notice, so there is
+      // nothing to navigate or invalidate here.
+      if (!mounted) return;
       ref.read(restorePreviewProvider.notifier).state = null;
       ref.invalidate(backupOverviewProvider);
-      if (!mounted) return;
-      final messenger = ScaffoldMessenger.of(context);
-      context.go('/outfits');
-      messenger.showSnackBar(
-        const SnackBar(
-          content: Text(
-            'Đã khôi phục dữ liệu. Bản sao lưu mới nhất chưa được tạo trên '
-            'máy này.',
-          ),
-        ),
-      );
     } on RestoreException catch (e) {
       _preview = null; // the service already dropped the staged copy
-      if (mounted) setState(() => _error = e.userMessage);
+      if (mounted) {
+        setState(() => _error = e.userMessage);
+      } else {
+        host?.showNotice(e.userMessage);
+      }
     } on Object {
       _preview = null;
-      if (mounted) setState(() => _error = RestoreFailure.unknown.message);
+      if (mounted) {
+        setState(() => _error = RestoreFailure.unknown.message);
+      } else {
+        host?.showNotice(RestoreFailure.unknown.message);
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }

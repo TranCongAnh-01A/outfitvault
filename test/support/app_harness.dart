@@ -4,7 +4,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:outfitvault/app/app.dart';
 import 'package:outfitvault/app/providers.dart';
 import 'package:outfitvault/app/theme/theme_controller.dart';
+import 'package:outfitvault/core/platform/document_bridge.dart';
 import 'package:outfitvault/core/utils/photo_picker.dart';
+import 'package:outfitvault/features/backup/application/backup_providers.dart';
+import 'package:outfitvault/features/backup/data/backup_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'fixture.dart';
@@ -39,6 +42,15 @@ void appTest(
           sharedPreferencesProvider.overrideWithValue(sp),
           servicesProvider.overrideWithValue(f.services),
           photoPickerProvider.overrideWithValue(picker),
+          backupServiceProvider.overrideWithValue(
+            BackupService(
+              paths: f.services.paths,
+              datasetId: f.services.datasetId,
+              db: f.services.db,
+              gc: f.services.gcController,
+              bridge: DocumentBridge(),
+            ),
+          ),
         ],
         child: const OutfitVaultApp(),
       ),

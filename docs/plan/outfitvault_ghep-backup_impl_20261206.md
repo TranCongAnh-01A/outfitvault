@@ -46,27 +46,27 @@
 > Chỉ sửa các file trong bảng: mỗi dòng ghi **một** đường dẫn trong dấu backtick ở **cột đầu** (được dùng `*`, `**` và thư mục kết thúc bằng `/`). Giữ nguyên tiêu đề "## 3. File được sửa". GateGuard chốt danh sách lúc bật cổng và hỏi trước khi sửa file ngoài bảng (kể cả sửa bằng lệnh shell); khi đó nhắn phiên chính. Khi cổng bật, sửa file bằng Edit/Write.
 
 ## 4. Các bước
-1. [ ] Tạo nhánh mới từ `main` mới nhất, `flutter pub get`. Đọc `lib/features/backup/CLAUDE.md` (mục Restore, Recovery, Share) và `lib/features/backup/debug/backup_debug_main.dart` (mẫu `DatasetSwitcher`).
-2. [ ] `bootstrap.dart`: thêm `GcController` chung, hàm `openServices`, và trình tự khởi động ở mục 2 (recovery → cleaner → readOrCreate). Trả về một kết quả kiểu `BootstrapResult` (ok + paths + services, hoặc needsAttention).
-3. [ ] `app_host.dart`: `AppHost` giữ paths, prefs, gc, mutex, `RestoreService` (bridge `DocumentBridge()`, switcher = `this`), `AppServices?`. `build`: nếu `_services == null` → màn chờ đơn giản (MaterialApp riêng, theme theo prefs); ngược lại → `ProviderScope(key: ValueKey(datasetId), overrides: [...], child: OutfitVaultApp())`. Implement `closeActive` / `openDataset` đúng mục 2.
-4. [ ] `providers.dart` + `shell.dart`: `appNoticeProvider` (`StateProvider<String?>`), shell hiện SnackBar một lần rồi đặt về null. Host truyền thông báo: thành công "Đã khôi phục dữ liệu từ bản sao lưu ngày dd/MM/yyyy"; thất bại sau khi đã đóng DB cũ thì dùng `RestoreException.userMessage`.
-5. [ ] `restore_preview_screen.dart`: sau `await apply` chỉ chạm `context` khi `mounted`; khi thành công không cần điều hướng (host đã dựng lại về `/outfits`).
-6. [ ] `restore_journal.dart` — **dọn chỉ khi cần**: trong `DatasetCleaner.cleanup()`, nếu thư mục `datasets/` chỉ có dataset active (không có thư mục nào khác) thì trả về ngay, **không** gọi `isDatasetIntact` (tránh integrity_check toàn DB + stat mọi ảnh ở mỗi lần mở app, NFR-02).
-7. [ ] `restore_journal.dart` — **WAL sót lại**: trong `isDatasetIntact`, nếu có file `<db>-wal` thì trước khi `inspectSnapshot` mở DB bằng `sqlite3.open(path)` (đọc-ghi), chạy `PRAGMA wal_checkpoint(TRUNCATE)`, đóng lại; lỗi thì coi như không nguyên vẹn. Lý do: app bị kill sau khi đã mở dataset mới để lại WAL, kiểm tra read-only có thể báo hỏng và recovery quay về dữ liệu cũ dù khôi phục đã xong.
-8. [ ] `main.dart`: dùng `BootstrapResult` → `runApp(RecoveryErrorApp(...))` hoặc `runApp(AppHost(...))`.
-9. [ ] Cập nhật `lib/features/backup/CLAUDE.md` (mục "Đã nối vào app").
-10. [ ] Chạy kiểm tra mục 5, thử trên emulator, ghi log, commit trên nhánh của bạn.
+1. [x] ✅ Tạo nhánh mới từ `main` mới nhất, `flutter pub get`. Đọc `lib/features/backup/CLAUDE.md` (mục Restore, Recovery, Share) và `lib/features/backup/debug/backup_debug_main.dart` (mẫu `DatasetSwitcher`).
+2. [x] ✅ `bootstrap.dart`: thêm `GcController` chung, hàm `openServices`, và trình tự khởi động ở mục 2 (recovery → cleaner → readOrCreate). Trả về một kết quả kiểu `BootstrapResult` (ok + paths + services, hoặc needsAttention).
+3. [x] ✅ `app_host.dart`: `AppHost` giữ paths, prefs, gc, mutex, `RestoreService` (bridge `DocumentBridge()`, switcher = `this`), `AppServices?`. `build`: nếu `_services == null` → màn chờ đơn giản (MaterialApp riêng, theme theo prefs); ngược lại → `ProviderScope(key: ValueKey(datasetId), overrides: [...], child: OutfitVaultApp())`. Implement `closeActive` / `openDataset` đúng mục 2.
+4. [x] ✅ `providers.dart` + `shell.dart`: `appNoticeProvider` (`StateProvider<String?>`), shell hiện SnackBar một lần rồi đặt về null. Host truyền thông báo: thành công "Đã khôi phục dữ liệu từ bản sao lưu ngày dd/MM/yyyy"; thất bại sau khi đã đóng DB cũ thì dùng `RestoreException.userMessage`.
+5. [x] ✅ `restore_preview_screen.dart`: sau `await apply` chỉ chạm `context` khi `mounted`; khi thành công không cần điều hướng (host đã dựng lại về `/outfits`).
+6. [x] ✅ `restore_journal.dart` — **dọn chỉ khi cần**: trong `DatasetCleaner.cleanup()`, nếu thư mục `datasets/` chỉ có dataset active (không có thư mục nào khác) thì trả về ngay, **không** gọi `isDatasetIntact` (tránh integrity_check toàn DB + stat mọi ảnh ở mỗi lần mở app, NFR-02).
+7. [x] ✅ `restore_journal.dart` — **WAL sót lại**: trong `isDatasetIntact`, nếu có file `<db>-wal` thì trước khi `inspectSnapshot` mở DB bằng `sqlite3.open(path)` (đọc-ghi), chạy `PRAGMA wal_checkpoint(TRUNCATE)`, đóng lại; lỗi thì coi như không nguyên vẹn. Lý do: app bị kill sau khi đã mở dataset mới để lại WAL, kiểm tra read-only có thể báo hỏng và recovery quay về dữ liệu cũ dù khôi phục đã xong.
+8. [x] ✅ `main.dart`: dùng `BootstrapResult` → `runApp(RecoveryErrorApp(...))` hoặc `runApp(AppHost(...))`.
+9. [x] ✅ Cập nhật `lib/features/backup/CLAUDE.md` (mục "Đã nối vào app").
+10. [x] ✅ Chạy kiểm tra mục 5, thử trên emulator, ghi log, commit trên nhánh của bạn.
 
 ## 5. Kiểm tra trước khi báo xong
-- [ ] `dart format --output=none --set-exit-if-changed lib test`, `flutter analyze` (No issues), `flutter test` (tất cả xanh, gồm test cũ của backup).
-- [ ] Test mới:
+- [x] ✅ `dart format --output=none --set-exit-if-changed lib test`, `flutter analyze` (No issues), `flutter test` (tất cả xanh, gồm test cũ của backup).
+- [x] ✅ Test mới:
   - AppHost: `closeActive` gỡ scope và đóng DB; `openDataset` dựng scope mới với dataset id mới; `openDataset` lỗi thì ném lại và scope cũ không bị dựng sai.
   - Bootstrap: journal `needsAttention` → trả về needsAttention, **không** tạo dataset mới; journal `prepared` → rollback rồi mở dataset cũ.
   - Cleaner: chỉ có dataset active → không gọi kiểm tra toàn vẹn (có thể đếm bằng hook/clock giả hoặc kiểm tra không có file nào bị đụng); có dataset cũ quá 7 ngày → bị xoá như trước.
   - `isDatasetIntact` với DB có `-wal` (mở bằng drift, ghi, không đóng sạch) → trả true.
   - Widget: mở `/settings/backup` trong harness không lỗi.
-- [ ] `flutter build apk --debug` xanh.
-- [ ] Trên emulator `giank_shot` (app chính, applicationId thật): tạo 1 bộ đồ có ảnh → Sao lưu → xuất ZIP vào Downloads → thêm 1 bộ đồ nữa → Khôi phục từ ZIP → app quay về tab Bộ đồ với 1 bộ đồ, có SnackBar; mở lại app vẫn đúng dữ liệu. Chụp màn hình vào `docs/log/`.
+- [x] ✅ `flutter build apk --debug` xanh.
+- [x] ✅ Trên emulator `giank_shot` (app chính, applicationId thật): tạo 1 bộ đồ có ảnh → Sao lưu → xuất ZIP vào Downloads → thêm 1 bộ đồ nữa → Khôi phục từ ZIP → app quay về tab Bộ đồ với 1 bộ đồ, có SnackBar; mở lại app vẫn đúng dữ liệu. Chụp màn hình vào `docs/log/`.
 
 ## 6. Báo cáo
 - Recap của wrap_up **bắt đầu bằng** dòng này, tối đa ~280 ký tự (phiên chính chỉ nhận ~400 ký tự):

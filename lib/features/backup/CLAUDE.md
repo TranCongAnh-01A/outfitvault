@@ -34,3 +34,10 @@ ZIP chia sẻ nằm ở `<root>/export_tmp/share/` và FileProvider (`${applicat
 
 ## Test
 `test/features/backup/` (manifest, service, màn hình) và `integration_test/backup_device_test.dart` (chạy trên emulator/máy thật: `flutter test integration_test/backup_device_test.dart -d <id>`). Picker SAF cần thao tác tay (ghi vào log phiên D).
+
+## Đã nối vào app (nhánh `feat/ghep-backup`)
+- `lib/main.dart` → `bootstrap()` (`lib/app/bootstrap.dart`): `recoverInterruptedRestore` → `DatasetCleaner.cleanup()` (lỗi bị bỏ qua) → `ActiveDatasetStore.readOrCreate()`. `needsAttention` → `RecoveryErrorApp`, không mở/tạo dataset nào.
+- `AppHost` (`lib/app/app_host.dart`) đứng **ngoài** `ProviderScope`, giữ một `GcController` + một `OperationMutex` dùng chung, và là `DatasetSwitcher`: `closeActive` gỡ scope → `endOfFrame` → đóng DB; `openDataset` mở DB mới (`openServices` chạy thử một truy vấn), dựng scope mới `ValueKey('<id>#<gen>')` với override `servicesProvider`, `backupServiceProvider`, `restoreServiceProvider`, `appNoticeProvider`.
+- Khôi phục thành công: scope mới bắt đầu ở `/outfits`, shell hiện SnackBar một lần từ `appNoticeProvider`. Lỗi sau khi đã đóng DB cũ: `restore_preview_screen` đã bị gỡ, nên gọi `AppHostState.showNotice(userMessage)`.
+- `DatasetCleaner` bỏ qua kiểm tra toàn vẹn khi `datasets/` chỉ có dataset active; `isDatasetIntact` checkpoint `-wal` còn sót trước khi kiểm tra.
+- Test: `test/app/` (host, bootstrap, cleaner, wal, route `/settings/backup`).

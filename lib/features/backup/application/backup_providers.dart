@@ -6,7 +6,7 @@ import '../data/restore_service.dart';
 /// The one [BackupService] of the running dataset (it owns the operation
 /// mutex, so backup and restore must share this instance).
 ///
-/// Bootstrap overrides it once the dataset is open:
+/// `AppHost` (lib/app/app_host.dart) overrides it for each dataset scope:
 /// ```dart
 /// backupServiceProvider.overrideWithValue(BackupService(
 ///   paths: paths, datasetId: id, db: db, gc: gcController,
