@@ -179,6 +179,16 @@ class ProductDetailScreen extends ConsumerWidget {
             formatVnd(p.referencePriceVnd),
             style: theme.textTheme.titleMedium,
           ),
+          if (p.purchasePriceVnd != null || p.purchaseStatus != 'wishlist')
+            Padding(
+              padding: const EdgeInsets.only(top: Space.xs),
+              child: Text(
+                p.purchasePriceVnd == null
+                    ? 'Giá đã mua: chưa nhập'
+                    : 'Giá đã mua: ${formatVnd(p.purchasePriceVnd)}',
+                style: theme.textTheme.bodyMedium,
+              ),
+            ),
           if (p.isArchived)
             Padding(
               padding: const EdgeInsets.only(top: Space.s),

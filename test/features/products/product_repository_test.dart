@@ -150,4 +150,37 @@ void main() {
     await f.products.update(p, title: 'x', url: '  ');
     expect((await f.products.watchOne(p).first)!.url, isNull);
   });
+
+  test(
+    'T47: giá đã mua tách riêng; tổng dự kiến vẫn dùng giá tham khảo',
+    () async {
+      final p = await f.products.create(
+        url: 'https://a.vn/ao',
+        referencePriceVnd: 250000,
+        purchasePriceVnd: 0,
+      );
+      var row = (await f.products.watchOne(p).first)!.product;
+      expect(row.referencePriceVnd, 250000);
+      expect(row.purchasePriceVnd, 0); // 0 is a real price, not "unknown"
+      final o = await f.outfits.create(imagePath: f.newImage());
+      final s = await f.outfits.addSlot(o, label: 'Áo');
+      await f.outfits.setSlotProduct(s, p);
+      await f.products.update(
+        p,
+        title: 'Áo',
+        url: 'https://a.vn/ao',
+        referencePriceVnd: 250000,
+        purchasePriceVnd: 270000,
+      );
+      row = (await f.products.watchOne(p).first)!.product;
+      expect(row.purchasePriceVnd, 270000);
+      final d = (await f.outfits.watchDetail(o).first)!;
+      expect(d.slots.single.referencePriceVnd, 250000);
+      final none = await f.products.create(url: 'https://a.vn/x');
+      expect(
+        (await f.products.watchOne(none).first)!.product.purchasePriceVnd,
+        isNull,
+      );
+    },
+  );
 }

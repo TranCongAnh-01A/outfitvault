@@ -85,8 +85,8 @@
 - **Thử tay trên emulator: chưa làm được.** Phiên D vẫn đang dùng emulator `giank_shot` với bản `.backup` (picker ảnh của họ đang mở khi tôi quay lại), nên tôi không chạm tiếp để khỏi phá luồng của họ. **UX-01 chưa đo.** Cần thử trên máy thật hoặc khi emulator rảnh: mở app, Thêm bộ đồ, chọn ảnh, Lưu (mục tiêu ~30 giây, không bắt nhập tên); luồng được thiết kế đúng 3 thao tác.
 
 ### Chưa làm / lưu ý
-- T47: tổng dự kiến chỉ dùng `reference_price_vnd` (đúng); chưa có ô nhập/hiển thị `purchase_price_vnd` (giá đã mua) vì spec MVP chưa yêu cầu giao diện nhập; làm khi cần.
 - Không có `ThumbnailService.totalBytes`; Settings tự đếm thư mục thumbnails (không sửa `core/storage`).
+- Giá đã mua (`purchase_price_vnd`, T47): ô nhập tùy chọn trong "Thông tin bổ sung" của form Product, hiển thị riêng ở chi tiết; tổng dự kiến vẫn chỉ dùng giá tham khảo; null ≠ 0.
 - Chưa có thao tác sao lưu/khôi phục trong Settings (Phiên D).
 
 ### File bị ảnh hưởng

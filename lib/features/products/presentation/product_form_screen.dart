@@ -26,6 +26,7 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
   final _title = TextEditingController();
   final _url = TextEditingController();
   final _price = TextEditingController();
+  final _purchase = TextEditingController();
   final _notes = TextEditingController();
   String? _categoryId;
   String? _imagePath;
@@ -33,6 +34,7 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
   bool _saving = false;
   String? _urlError;
   String? _priceError;
+  String? _paidError;
 
   bool get _isEdit => widget.productId != null;
 
@@ -41,6 +43,7 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
     _title.dispose();
     _url.dispose();
     _price.dispose();
+    _purchase.dispose();
     _notes.dispose();
     super.dispose();
   }
@@ -56,13 +59,15 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
   Future<void> _save() async {
     final urlText = _url.text.trim();
     final price = parseVnd(_price.text);
+    final paid = parseVnd(_purchase.text);
     setState(() {
       _urlError = urlText.isNotEmpty && !isValidHttpUrl(urlText)
           ? 'Link phải bắt đầu bằng http:// hoặc https://'
           : null;
       _priceError = price == -1 ? 'Giá phải là số không âm' : null;
+      _paidError = paid == -1 ? 'Giá đã mua phải là số không âm' : null;
     });
-    if (_urlError != null || _priceError != null) return;
+    if (_urlError != null || _priceError != null || _paidError != null) return;
     if (!_isEdit && _imagePath == null && urlText.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Hãy chọn ảnh hoặc dán link mua.')),
@@ -80,6 +85,7 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
           title: _title.text,
           url: urlText,
           referencePriceVnd: price,
+          purchasePriceVnd: paid,
           categoryId: _categoryId,
           notes: _notes.text,
         );
@@ -90,6 +96,7 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
           imagePath: _imagePath,
           url: urlText,
           referencePriceVnd: price,
+          purchasePriceVnd: paid,
           categoryId: _categoryId,
           notes: _notes.text,
           suggestionLabel: widget.suggestionLabel,
@@ -117,6 +124,7 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
       _title.text = p.title;
       _url.text = existing.url ?? '';
       _price.text = p.referencePriceVnd?.toString() ?? '';
+      _purchase.text = p.purchasePriceVnd?.toString() ?? '';
       _notes.text = p.notes ?? '';
       _categoryId = p.categoryId;
     }
@@ -207,6 +215,24 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
             onChanged: (v) => setState(() => _categoryId = v),
           ),
           const SizedBox(height: Space.m),
+          ExpansionTile(
+            tilePadding: EdgeInsets.zero,
+            initiallyExpanded: _purchase.text.isNotEmpty,
+            title: const Text('Thông tin bổ sung'),
+            children: [
+              TextField(
+                controller: _purchase,
+                keyboardType: TextInputType.number,
+                decoration: InputDecoration(
+                  labelText: 'Giá đã mua (đ)',
+                  helperText:
+                      'Số tiền bạn đã trả. Không thay giá tham khảo; tổng dự kiến vẫn dùng giá tham khảo.',
+                  errorText: _paidError,
+                ),
+              ),
+              const SizedBox(height: Space.m),
+            ],
+          ),
           TextField(
             controller: _notes,
             maxLines: 3,
