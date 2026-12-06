@@ -1,0 +1,201 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../core/platform/document_bridge.dart';
+import '../core/storage/dataset_paths.dart';
+import '../core/storage/gc_controller.dart';
+import '../features/backup/application/backup_providers.dart';
+import '../features/backup/data/backup_service.dart';
+import '../features/backup/data/backup_share_launcher.dart';
+import '../features/backup/data/operation_mutex.dart';
+import '../features/backup/data/restore_service.dart';
+import 'app.dart';
+import 'bootstrap.dart';
+import 'providers.dart';
+import 'theme/theme_controller.dart';
+
+const restoredNotice =
+    'Đã khôi phục dữ liệu. Bản sao lưu mới nhất chưa được tạo trên máy này.';
+
+/// Owns the services of the active dataset and swaps them when a restore
+/// changes the dataset. Sits **outside** every `ProviderScope`: a switch
+/// removes the whole scope (so nothing keeps the old database), closes the
+/// database, then builds a fresh scope for the new dataset.
+class AppHost extends StatefulWidget {
+  const AppHost({
+    super.key,
+    required this.paths,
+    required this.initialDatasetId,
+    required this.prefs,
+  });
+
+  final DatasetPaths paths;
+  final String initialDatasetId;
+  final SharedPreferences prefs;
+
+  @override
+  State<AppHost> createState() => AppHostState();
+}
+
+class AppHostState extends State<AppHost> implements DatasetSwitcher {
+  final _gc = GcController();
+  final _mutex = OperationMutex();
+  AppServices? _services;
+  BackupService? _backup;
+  RestoreService? _restore;
+  String? _activeId;
+  String? _notice;
+  var _generation = 0;
+  var _failed = false;
+
+  /// The services currently shown; null while switching.
+  AppServices? get services => _services;
+
+  @override
+  void initState() {
+    super.initState();
+    _activeId = widget.initialDatasetId;
+    _open(widget.initialDatasetId, notice: null).catchError((Object _) {
+      if (mounted) setState(() => _failed = true);
+    });
+  }
+
+  Future<void> _open(String id, {required String? notice}) async {
+    final s = await openServices(widget.paths, id, _gc);
+    if (!mounted) {
+      await s.db.close();
+      return;
+    }
+    _backup = BackupService(
+      paths: widget.paths,
+      datasetId: id,
+      db: s.db,
+      gc: _gc,
+      bridge: DocumentBridge(),
+      shareLauncher: MethodChannelShareLauncher(),
+      mutex: _mutex,
+    );
+    _restore = RestoreService(
+      paths: widget.paths,
+      gc: _gc,
+      bridge: DocumentBridge(),
+      switcher: this,
+      mutex: _mutex,
+    );
+    setState(() {
+      _services = s;
+      _activeId = id;
+      _notice = notice;
+      _generation++;
+    });
+  }
+
+  @override
+  Future<void> closeActive() async {
+    final s = _services;
+    if (s == null) return;
+    // Unmount the scope first so no provider or stream still uses the DB.
+    setState(() => _services = null);
+    await WidgetsBinding.instance.endOfFrame;
+    await s.db.close();
+  }
+
+  @override
+  Future<void> openDataset(String datasetId) async {
+    final s = _services;
+    if (s != null) await closeActive();
+    final changed = datasetId != _activeId;
+    // Throws when the dataset cannot be opened; the caller (RestoreService)
+    // then rolls back and reopens the old one.
+    await _open(datasetId, notice: changed ? restoredNotice : null);
+  }
+
+  @override
+  void dispose() {
+    _services?.db.close();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = _services;
+    if (s == null) {
+      return MaterialApp(
+        debugShowCheckedModeBanner: false,
+        home: Scaffold(
+          body: Center(
+            child: _failed
+                ? const Padding(
+                    padding: EdgeInsets.all(24),
+                    child: Text(
+                      'Không mở được dữ liệu. Dữ liệu của bạn vẫn còn trên '
+                      'máy; hãy đóng và mở lại ứng dụng.',
+                      textAlign: TextAlign.center,
+                    ),
+                  )
+                : const CircularProgressIndicator(),
+          ),
+        ),
+      );
+    }
+    final backup = _backup!;
+    final restore = _restore!;
+    final notice = _notice;
+    return ProviderScope(
+      key: ValueKey('${s.datasetId}#$_generation'),
+      overrides: [
+        sharedPreferencesProvider.overrideWithValue(widget.prefs),
+        servicesProvider.overrideWithValue(s),
+        backupServiceProvider.overrideWithValue(backup),
+        restoreServiceProvider.overrideWithValue(restore),
+        appNoticeProvider.overrideWith((ref) => notice),
+      ],
+      child: _NoticeBridge(host: this, child: const OutfitVaultApp()),
+    );
+  }
+
+  void Function(String)? _pushNotice;
+
+  /// Shows [text] once in the running app's shell. Used when the screen that
+  /// started a restore is already gone (the scope was rebuilt), e.g. to tell
+  /// the user a failed restore left their data untouched.
+  void showNotice(String text) {
+    final push = _pushNotice;
+    if (push != null) {
+      push(text);
+    } else {
+      _notice = text;
+    }
+  }
+}
+
+/// Lives inside each scope and lets the host reach `appNoticeProvider`.
+class _NoticeBridge extends ConsumerStatefulWidget {
+  const _NoticeBridge({required this.host, required this.child});
+
+  final AppHostState host;
+  final Widget child;
+
+  @override
+  ConsumerState<_NoticeBridge> createState() => _NoticeBridgeState();
+}
+
+class _NoticeBridgeState extends ConsumerState<_NoticeBridge> {
+  @override
+  void initState() {
+    super.initState();
+    widget.host._pushNotice = (t) {
+      if (mounted) ref.read(appNoticeProvider.notifier).state = t;
+    };
+  }
+
+  @override
+  void dispose() {
+    widget.host._pushNotice = null;
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
+}

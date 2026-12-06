@@ -1,13 +1,28 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-class AppShell extends StatelessWidget {
+import 'providers.dart';
+
+class AppShell extends ConsumerWidget {
   const AppShell({super.key, required this.shell});
 
   final StatefulNavigationShell shell;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    // Show a one-shot notice (e.g. after a restore) once, then clear it.
+    ref.listen<String?>(
+      appNoticeProvider,
+      (_, next) => _showNotice(context, ref, next),
+    );
+    final pending = ref.read(appNoticeProvider);
+    if (pending != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!context.mounted) return;
+        _showNotice(context, ref, ref.read(appNoticeProvider));
+      });
+    }
     return Scaffold(
       appBar: AppBar(
         title: const Text('OutfitVault'),
@@ -48,5 +63,11 @@ class AppShell extends StatelessWidget {
         ],
       ),
     );
+  }
+
+  void _showNotice(BuildContext context, WidgetRef ref, String? text) {
+    if (text == null) return;
+    ref.read(appNoticeProvider.notifier).state = null;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
   }
 }

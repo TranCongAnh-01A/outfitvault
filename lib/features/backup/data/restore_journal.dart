@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:path/path.dart' as p;
+import 'package:sqlite3/sqlite3.dart';
 
 import '../../../core/database/snapshot.dart';
 import '../../../core/storage/dataset_paths.dart';
@@ -188,6 +189,16 @@ bool isDatasetIntact(DatasetPaths paths, String datasetId) {
   try {
     final db = File(paths.databaseFile(datasetId));
     if (!db.existsSync()) return false;
+    // A database in WAL mode keeps recent writes in `<db>-wal`; a read-only
+    // inspection could miss them (or fail), so fold them into the main file.
+    if (File('${db.path}-wal').existsSync()) {
+      final rw = sqlite3.open(db.path);
+      try {
+        rw.execute('PRAGMA wal_checkpoint(TRUNCATE)');
+      } finally {
+        rw.close();
+      }
+    }
     final info = inspectSnapshot(db.path);
     if (!info.integrityOk || !info.foreignKeysOk) return false;
     for (final rel in info.referencedMediaPaths) {
@@ -237,6 +248,14 @@ class DatasetCleaner {
 
   static const retention = Duration(days: 7);
 
+  bool _onlyDataset(String active) {
+    final root = Directory(paths.datasetsDir);
+    if (!root.existsSync()) return true;
+    return root.listSync().whereType<Directory>().every(
+      (d) => p.basename(d.path) == active,
+    );
+  }
+
   /// Returns the ids removed.
   Future<List<String>> cleanup() async {
     if (File(paths.operationJournalFile).existsSync()) return const [];
@@ -246,7 +265,11 @@ class DatasetCleaner {
     } on ActiveDatasetCorruptException {
       return const [];
     }
-    if (active == null || !isDatasetIntact(paths, active)) return const [];
+    if (active == null) return const [];
+    // Nothing to clean when the active dataset is the only one: skip the
+    // integrity check (it can be slow on large data and opens the DB file).
+    if (_onlyDataset(active)) return const [];
+    if (!isDatasetIntact(paths, active)) return const [];
 
     String? keep;
     final info = File(paths.restoreInfoFile(active));
