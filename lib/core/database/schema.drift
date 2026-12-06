@@ -1,0 +1,366 @@
+-- OutfitVault schema (version 1). Source of truth: spec section 7.
+-- Do not edit without bumping schemaVersion + migration + schema dump.
+-- data_revision is bumped ONLY by the triggers at the bottom of this file.
+
+CREATE TABLE categories (
+  id TEXT NOT NULL PRIMARY KEY,
+  name TEXT NOT NULL,
+  sort_order INTEGER NOT NULL DEFAULT 0,
+  archived BOOLEAN NOT NULL DEFAULT 0 CHECK (archived IN (0, 1))
+);
+
+CREATE TABLE media_assets (
+  id TEXT NOT NULL PRIMARY KEY,
+  relative_path TEXT NOT NULL UNIQUE,
+  mime TEXT NOT NULL,
+  byte_size INTEGER NOT NULL CHECK (byte_size >= 0),
+  sha256 TEXT NOT NULL,
+  width INTEGER NOT NULL CHECK (width > 0),
+  height INTEGER NOT NULL CHECK (height > 0),
+  created_at INTEGER NOT NULL
+);
+
+CREATE TABLE outfits (
+  id TEXT NOT NULL PRIMARY KEY,
+  title TEXT NOT NULL,
+  search_key TEXT NOT NULL,
+  notes TEXT,
+  source_url TEXT,
+  favorite BOOLEAN NOT NULL DEFAULT 0 CHECK (favorite IN (0, 1)),
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL
+);
+
+CREATE TABLE outfit_images (
+  id TEXT NOT NULL PRIMARY KEY,
+  outfit_id TEXT NOT NULL REFERENCES outfits (id) ON DELETE CASCADE,
+  media_id TEXT NOT NULL REFERENCES media_assets (id) ON DELETE RESTRICT,
+  position INTEGER NOT NULL DEFAULT 0 CHECK (position >= 0),
+  UNIQUE (outfit_id, position)
+);
+
+CREATE TABLE products (
+  id TEXT NOT NULL PRIMARY KEY,
+  title TEXT NOT NULL,
+  search_key TEXT NOT NULL,
+  category_id TEXT REFERENCES categories (id) ON DELETE SET NULL,
+  purchase_status TEXT NOT NULL DEFAULT 'wishlist'
+    CHECK (purchase_status IN ('wishlist', 'ordered', 'owned')),
+  is_archived BOOLEAN NOT NULL DEFAULT 0 CHECK (is_archived IN (0, 1)),
+  reference_price_vnd INTEGER CHECK (reference_price_vnd IS NULL OR reference_price_vnd >= 0),
+  purchase_price_vnd INTEGER CHECK (purchase_price_vnd IS NULL OR purchase_price_vnd >= 0),
+  color TEXT,
+  size_label TEXT,
+  brand TEXT,
+  shop_name TEXT,
+  notes TEXT,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL
+);
+
+CREATE TABLE product_images (
+  id TEXT NOT NULL PRIMARY KEY,
+  product_id TEXT NOT NULL REFERENCES products (id) ON DELETE CASCADE,
+  media_id TEXT NOT NULL REFERENCES media_assets (id) ON DELETE RESTRICT,
+  position INTEGER NOT NULL DEFAULT 0 CHECK (position >= 0),
+  UNIQUE (product_id, position)
+);
+
+CREATE TABLE product_links (
+  id TEXT NOT NULL PRIMARY KEY,
+  product_id TEXT NOT NULL REFERENCES products (id) ON DELETE CASCADE,
+  url TEXT NOT NULL,
+  normalized_url TEXT NOT NULL,
+  label TEXT,
+  shop_name TEXT,
+  is_primary BOOLEAN NOT NULL DEFAULT 0 CHECK (is_primary IN (0, 1)),
+  updated_at INTEGER NOT NULL,
+  UNIQUE (product_id, normalized_url)
+);
+
+CREATE TABLE outfit_slots (
+  id TEXT NOT NULL PRIMARY KEY,
+  outfit_id TEXT NOT NULL REFERENCES outfits (id) ON DELETE CASCADE,
+  label TEXT NOT NULL,
+  category_id TEXT REFERENCES categories (id) ON DELETE SET NULL,
+  position INTEGER NOT NULL DEFAULT 0 CHECK (position >= 0),
+  is_required BOOLEAN NOT NULL DEFAULT 1 CHECK (is_required IN (0, 1))
+);
+
+CREATE TABLE slot_options (
+  id TEXT NOT NULL PRIMARY KEY,
+  slot_id TEXT NOT NULL REFERENCES outfit_slots (id) ON DELETE CASCADE,
+  product_id TEXT NOT NULL REFERENCES products (id) ON DELETE CASCADE,
+  is_primary BOOLEAN NOT NULL DEFAULT 0 CHECK (is_primary IN (0, 1)),
+  position INTEGER NOT NULL DEFAULT 0 CHECK (position >= 0),
+  UNIQUE (slot_id, product_id)
+);
+
+CREATE TABLE app_settings (
+  "key" TEXT NOT NULL PRIMARY KEY,
+  value_json TEXT NOT NULL
+);
+
+CREATE TABLE dataset_meta (
+  id INTEGER NOT NULL PRIMARY KEY CHECK (id = 1),
+  data_revision INTEGER NOT NULL DEFAULT 0 CHECK (data_revision >= 0),
+  updated_at INTEGER NOT NULL DEFAULT 0
+);
+
+-- Partial unique indexes (section 7.4)
+CREATE UNIQUE INDEX uq_slot_options_primary ON slot_options (slot_id) WHERE is_primary = 1;
+CREATE UNIQUE INDEX uq_product_links_primary ON product_links (product_id) WHERE is_primary = 1;
+
+-- Query indexes (section 7.4)
+CREATE INDEX idx_products_status ON products (purchase_status, is_archived, updated_at);
+CREATE INDEX idx_products_category ON products (category_id);
+CREATE INDEX idx_outfits_updated ON outfits (updated_at);
+CREATE INDEX idx_slot_options_product ON slot_options (product_id);
+CREATE INDEX idx_outfit_slots_outfit ON outfit_slots (outfit_id, position);
+CREATE INDEX idx_outfit_slots_category ON outfit_slots (category_id);
+CREATE INDEX idx_product_links_url ON product_links (normalized_url);
+CREATE INDEX idx_outfit_images_media ON outfit_images (media_id);
+CREATE INDEX idx_product_images_media ON product_images (media_id);
+
+-- data_revision triggers (section 7.6): every business table, insert/update/delete.
+-- No trigger on dataset_meta (would recurse).
+
+CREATE TRIGGER trg_outfits_ai AFTER INSERT ON outfits
+BEGIN
+  UPDATE dataset_meta
+  SET data_revision = data_revision + 1,
+      updated_at = CAST(strftime('%s', 'now') AS INTEGER) * 1000
+  WHERE id = 1;
+END;
+
+CREATE TRIGGER trg_outfits_au AFTER UPDATE ON outfits
+BEGIN
+  UPDATE dataset_meta
+  SET data_revision = data_revision + 1,
+      updated_at = CAST(strftime('%s', 'now') AS INTEGER) * 1000
+  WHERE id = 1;
+END;
+
+CREATE TRIGGER trg_outfits_ad AFTER DELETE ON outfits
+BEGIN
+  UPDATE dataset_meta
+  SET data_revision = data_revision + 1,
+      updated_at = CAST(strftime('%s', 'now') AS INTEGER) * 1000
+  WHERE id = 1;
+END;
+
+CREATE TRIGGER trg_products_ai AFTER INSERT ON products
+BEGIN
+  UPDATE dataset_meta
+  SET data_revision = data_revision + 1,
+      updated_at = CAST(strftime('%s', 'now') AS INTEGER) * 1000
+  WHERE id = 1;
+END;
+
+CREATE TRIGGER trg_products_au AFTER UPDATE ON products
+BEGIN
+  UPDATE dataset_meta
+  SET data_revision = data_revision + 1,
+      updated_at = CAST(strftime('%s', 'now') AS INTEGER) * 1000
+  WHERE id = 1;
+END;
+
+CREATE TRIGGER trg_products_ad AFTER DELETE ON products
+BEGIN
+  UPDATE dataset_meta
+  SET data_revision = data_revision + 1,
+      updated_at = CAST(strftime('%s', 'now') AS INTEGER) * 1000
+  WHERE id = 1;
+END;
+
+CREATE TRIGGER trg_media_assets_ai AFTER INSERT ON media_assets
+BEGIN
+  UPDATE dataset_meta
+  SET data_revision = data_revision + 1,
+      updated_at = CAST(strftime('%s', 'now') AS INTEGER) * 1000
+  WHERE id = 1;
+END;
+
+CREATE TRIGGER trg_media_assets_au AFTER UPDATE ON media_assets
+BEGIN
+  UPDATE dataset_meta
+  SET data_revision = data_revision + 1,
+      updated_at = CAST(strftime('%s', 'now') AS INTEGER) * 1000
+  WHERE id = 1;
+END;
+
+CREATE TRIGGER trg_media_assets_ad AFTER DELETE ON media_assets
+BEGIN
+  UPDATE dataset_meta
+  SET data_revision = data_revision + 1,
+      updated_at = CAST(strftime('%s', 'now') AS INTEGER) * 1000
+  WHERE id = 1;
+END;
+
+CREATE TRIGGER trg_outfit_images_ai AFTER INSERT ON outfit_images
+BEGIN
+  UPDATE dataset_meta
+  SET data_revision = data_revision + 1,
+      updated_at = CAST(strftime('%s', 'now') AS INTEGER) * 1000
+  WHERE id = 1;
+END;
+
+CREATE TRIGGER trg_outfit_images_au AFTER UPDATE ON outfit_images
+BEGIN
+  UPDATE dataset_meta
+  SET data_revision = data_revision + 1,
+      updated_at = CAST(strftime('%s', 'now') AS INTEGER) * 1000
+  WHERE id = 1;
+END;
+
+CREATE TRIGGER trg_outfit_images_ad AFTER DELETE ON outfit_images
+BEGIN
+  UPDATE dataset_meta
+  SET data_revision = data_revision + 1,
+      updated_at = CAST(strftime('%s', 'now') AS INTEGER) * 1000
+  WHERE id = 1;
+END;
+
+CREATE TRIGGER trg_product_images_ai AFTER INSERT ON product_images
+BEGIN
+  UPDATE dataset_meta
+  SET data_revision = data_revision + 1,
+      updated_at = CAST(strftime('%s', 'now') AS INTEGER) * 1000
+  WHERE id = 1;
+END;
+
+CREATE TRIGGER trg_product_images_au AFTER UPDATE ON product_images
+BEGIN
+  UPDATE dataset_meta
+  SET data_revision = data_revision + 1,
+      updated_at = CAST(strftime('%s', 'now') AS INTEGER) * 1000
+  WHERE id = 1;
+END;
+
+CREATE TRIGGER trg_product_images_ad AFTER DELETE ON product_images
+BEGIN
+  UPDATE dataset_meta
+  SET data_revision = data_revision + 1,
+      updated_at = CAST(strftime('%s', 'now') AS INTEGER) * 1000
+  WHERE id = 1;
+END;
+
+CREATE TRIGGER trg_product_links_ai AFTER INSERT ON product_links
+BEGIN
+  UPDATE dataset_meta
+  SET data_revision = data_revision + 1,
+      updated_at = CAST(strftime('%s', 'now') AS INTEGER) * 1000
+  WHERE id = 1;
+END;
+
+CREATE TRIGGER trg_product_links_au AFTER UPDATE ON product_links
+BEGIN
+  UPDATE dataset_meta
+  SET data_revision = data_revision + 1,
+      updated_at = CAST(strftime('%s', 'now') AS INTEGER) * 1000
+  WHERE id = 1;
+END;
+
+CREATE TRIGGER trg_product_links_ad AFTER DELETE ON product_links
+BEGIN
+  UPDATE dataset_meta
+  SET data_revision = data_revision + 1,
+      updated_at = CAST(strftime('%s', 'now') AS INTEGER) * 1000
+  WHERE id = 1;
+END;
+
+CREATE TRIGGER trg_outfit_slots_ai AFTER INSERT ON outfit_slots
+BEGIN
+  UPDATE dataset_meta
+  SET data_revision = data_revision + 1,
+      updated_at = CAST(strftime('%s', 'now') AS INTEGER) * 1000
+  WHERE id = 1;
+END;
+
+CREATE TRIGGER trg_outfit_slots_au AFTER UPDATE ON outfit_slots
+BEGIN
+  UPDATE dataset_meta
+  SET data_revision = data_revision + 1,
+      updated_at = CAST(strftime('%s', 'now') AS INTEGER) * 1000
+  WHERE id = 1;
+END;
+
+CREATE TRIGGER trg_outfit_slots_ad AFTER DELETE ON outfit_slots
+BEGIN
+  UPDATE dataset_meta
+  SET data_revision = data_revision + 1,
+      updated_at = CAST(strftime('%s', 'now') AS INTEGER) * 1000
+  WHERE id = 1;
+END;
+
+CREATE TRIGGER trg_slot_options_ai AFTER INSERT ON slot_options
+BEGIN
+  UPDATE dataset_meta
+  SET data_revision = data_revision + 1,
+      updated_at = CAST(strftime('%s', 'now') AS INTEGER) * 1000
+  WHERE id = 1;
+END;
+
+CREATE TRIGGER trg_slot_options_au AFTER UPDATE ON slot_options
+BEGIN
+  UPDATE dataset_meta
+  SET data_revision = data_revision + 1,
+      updated_at = CAST(strftime('%s', 'now') AS INTEGER) * 1000
+  WHERE id = 1;
+END;
+
+CREATE TRIGGER trg_slot_options_ad AFTER DELETE ON slot_options
+BEGIN
+  UPDATE dataset_meta
+  SET data_revision = data_revision + 1,
+      updated_at = CAST(strftime('%s', 'now') AS INTEGER) * 1000
+  WHERE id = 1;
+END;
+
+CREATE TRIGGER trg_categories_ai AFTER INSERT ON categories
+BEGIN
+  UPDATE dataset_meta
+  SET data_revision = data_revision + 1,
+      updated_at = CAST(strftime('%s', 'now') AS INTEGER) * 1000
+  WHERE id = 1;
+END;
+
+CREATE TRIGGER trg_categories_au AFTER UPDATE ON categories
+BEGIN
+  UPDATE dataset_meta
+  SET data_revision = data_revision + 1,
+      updated_at = CAST(strftime('%s', 'now') AS INTEGER) * 1000
+  WHERE id = 1;
+END;
+
+CREATE TRIGGER trg_categories_ad AFTER DELETE ON categories
+BEGIN
+  UPDATE dataset_meta
+  SET data_revision = data_revision + 1,
+      updated_at = CAST(strftime('%s', 'now') AS INTEGER) * 1000
+  WHERE id = 1;
+END;
+
+CREATE TRIGGER trg_app_settings_ai AFTER INSERT ON app_settings
+BEGIN
+  UPDATE dataset_meta
+  SET data_revision = data_revision + 1,
+      updated_at = CAST(strftime('%s', 'now') AS INTEGER) * 1000
+  WHERE id = 1;
+END;
+
+CREATE TRIGGER trg_app_settings_au AFTER UPDATE ON app_settings
+BEGIN
+  UPDATE dataset_meta
+  SET data_revision = data_revision + 1,
+      updated_at = CAST(strftime('%s', 'now') AS INTEGER) * 1000
+  WHERE id = 1;
+END;
+
+CREATE TRIGGER trg_app_settings_ad AFTER DELETE ON app_settings
+BEGIN
+  UPDATE dataset_meta
+  SET data_revision = data_revision + 1,
+      updated_at = CAST(strftime('%s', 'now') AS INTEGER) * 1000
+  WHERE id = 1;
+END;

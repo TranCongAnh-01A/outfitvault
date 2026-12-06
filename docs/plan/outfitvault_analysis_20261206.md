@@ -123,11 +123,11 @@ outfitvault/
 
 #### 📍 Phase A1: Drift schema và dataset
 - **Việc:**
-  - [ ] Bảng MVP, FK, CHECK, index, partial unique index (mục 7.2–7.4); `PRAGMA foreign_keys=ON` mỗi connection; WAL.
-  - [ ] Trigger data_revision trên mọi bảng nghiệp vụ (mục 7.6); seed dataset_meta id=1, categories mặc định.
-  - [ ] Schema dump version 1 bằng drift_dev vào `drift_schemas/`; khung test migration.
-  - [ ] `DatasetPaths` + `control/active_dataset.json` (đọc/ghi atomic); mở DB theo dataset đang hoạt động.
-  - [ ] Test: ràng buộc, cascade/set null, trigger tăng revision cho insert/update/delete (một phần T44).
+  - [x] ✅ Bảng MVP, FK, CHECK, index, partial unique index (mục 7.2–7.4); `PRAGMA foreign_keys=ON` mỗi connection; WAL.
+  - [x] ✅ Trigger data_revision trên mọi bảng nghiệp vụ (mục 7.6); seed dataset_meta id=1, categories mặc định.
+  - [x] ✅ Schema dump version 1 bằng drift_dev vào `drift_schemas/`; khung test migration.
+  - [x] ✅ `DatasetPaths` + `control/active_dataset.json` (đọc/ghi atomic); mở DB theo dataset đang hoạt động.
+  - [x] ✅ Test: ràng buộc, cascade/set null, trigger tăng revision cho insert/update/delete (một phần T44).
 - **Xong khi:** `flutter test` pass các test schema/trigger; schema dump có trong repo.
 
 #### 📍 Phase A2: Ảnh và vòng đời media
