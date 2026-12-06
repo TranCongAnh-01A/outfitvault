@@ -150,9 +150,9 @@ outfitvault/
 
 #### 📍 Phase B1: App shell (chạy song song với A)
 - **Việc:**
-  - [ ] Design tokens Light/Dark (mục 5.1), theme M3, chọn Light/Dark/System lưu shared_preferences.
-  - [ ] go_router + 3 tab `Bộ đồ | Muốn mua | Đã có`, Settings từ góc trên, empty states (`Tạo bộ đồ đầu tiên` / `Khôi phục bản sao lưu`).
-  - [ ] `core/errors` (thông báo lỗi tiếng Việt dễ hiểu), `core/utils` (normalizeSearchKey có đ→d, validate URL http/https, suggestProductName theo hostname) + unit test (T04, T14, T52).
+  - [x] ✅ Design tokens Light/Dark (mục 5.1), theme M3, chọn Light/Dark/System lưu shared_preferences.
+  - [x] ✅ go_router + 3 tab `Bộ đồ | Muốn mua | Đã có`, Settings từ góc trên, empty states (`Tạo bộ đồ đầu tiên` / `Khôi phục bản sao lưu`).
+  - [x] ✅ `core/errors` (thông báo lỗi tiếng Việt dễ hiểu), `core/utils` (normalizeSearchKey có đ→d, validate URL http/https, suggestProductName theo hostname) + unit test (T04, T14, T52).
 - **Xong khi:** app mở offline, chuyển tab/đổi theme được; test utils pass. Chưa có màn hình P1.
 
 #### 📍 Phase B2: Outfit, Product, Slot (sau khi A1–A2 đã merge vào `main`; rebase `feat/app`)
