@@ -18,6 +18,12 @@ Sao lưu & khôi phục (spec 9). Review bắt buộc bởi Opus phiên chính t
 - ZIP: `manifest.json` + `database/outfitvault.sqlite` (DEFLATE) + `media/<id>.<jpg|png>` (STORE). Không WAL, thumbnail, marker, restore_info, đường dẫn tuyệt đối.
 - Thông báo cho người dùng không nêu chi tiết kỹ thuật, luôn nói dữ liệu có an toàn không.
 
+## Restore (D2)
+- `data/backup_archive_reader.dart`: giải nén vào staging có giới hạn (`ArchiveLimits`), whitelist `BackupPaths`, chặn trùng tên/`..`/tuyệt đối, SHA-256, so schema với schema hiện hành, không chạy SQL/trigger lạ. `recheck` kiểm lại bytes staging trước khi áp dụng.
+- `data/restore_service.dart`: `pickAndInspect` → `RestorePreview` (token) → `apply`. Chỉ chế độ **Replace**: dataset mới (UUID mới) → staging → verify → move vào `datasets/<newId>` → đóng DB cũ → đổi `active_dataset.json` atomic → mở DB mới; lỗi ở bất kỳ pha nào thì rollback, dataset cũ giữ nguyên. `DatasetSwitcher` do bootstrap (Phiên B) cài; `phaseHook` dành cho journal/fault injection (D3).
+- `presentation/restore_preview_screen.dart`: `/settings/restore-preview`, dispose thì `discard`.
+- Schema mới nhất là v1: bản sao lưu schema cũ hơn bị từ chối (`unsupportedVersion`) cho tới khi có dump + migration.
+
 ## Share (FileProvider)
 ZIP chia sẻ nằm ở `<root>/export_tmp/share/` và FileProvider (`${applicationId}.backupshare`) chỉ lộ đúng thư mục đó. `<root>` phải là `getApplicationSupportDirectory()` (= `filesDir` trên Android); nếu bootstrap dùng thư mục gốc khác thì share sẽ báo `ERR_BAD_PATH`. File share quá 24 giờ bị dọn ở lần thao tác kế tiếp.
 

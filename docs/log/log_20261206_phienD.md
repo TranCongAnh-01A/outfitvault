@@ -54,3 +54,30 @@
 - D2 dùng lại `BackupPaths`, `BackupManifest.parse`, `OperationMutex` và cách giải từng entry trong `_verifyZip` (sẽ tách thành bộ giải nén có giới hạn).
 
 ---
+
+## Phase D2 — Khôi phục cơ bản + migration (PR-07A) — 2026-12-06
+
+### Đã làm
+- `domain/restore_failure.dart`, `data/backup_archive_reader.dart`, `data/restore_service.dart`, `presentation/restore_preview_screen.dart`, providers, nút "Khôi phục từ file" ở `/settings/backup`, route `/settings/restore-preview` (khối `routes: D`), debug main có `DatasetSwitcher` dựng lại ProviderScope.
+- Quy trình: chọn file (SAF) → copy vào staging → kiểm tra (zip hợp lệ, whitelist đường dẫn, không trùng/`..`/tuyệt đối, giới hạn entries & byte, manifest, SHA-256 từng file, schema đúng schema hiện hành, `integrity_check`, `foreign_key_check`, revision/counts khớp) → preview + xác nhận → dataset mới → đổi pointer atomic → mở DB mới. Lỗi pha nào cũng rollback, dataset cũ nguyên vẹn (kể cả marker export).
+- Test: `restore_service_test.dart` 32 test (roundtrip, T23–T29, T36, T42, hủy picker, busy, từ chối từng loại file xấu, rollback ở mọi `RestorePhase`, bytes staging bị sửa sau preview, sai token). Tổng 174 test pass; `flutter analyze` sạch; `dart format` sạch.
+
+### Thử trên emulator `giank_shot`
+- Cách làm để không đè app của Phiên B: build debug entry `backup_debug_main.dart` với applicationId tạm `io.github.tranconganh01a.outfitvault.backup` (sửa tạm `android/app/build.gradle.kts`, **đã `git checkout` trả về nguyên bản, không commit**), cài song song, thử xong gỡ app thử và xoá file zip trong Downloads.
+- Luồng: xuất ZIP ra Downloads → sửa dữ liệu → Khôi phục từ file → chọn zip → màn Preview (1 bộ đồ, 0 món, 3 ảnh) → dialog xác nhận → Thay thế → HOME hiện "1 bộ đồ, 3 ảnh, cài đặt: -" (thay đổi sau backup đã mất đúng như mong đợi). `active_dataset.json` trỏ dataset mới (có `restore_info.json`, 3 ảnh), dataset cũ vẫn còn trên đĩa (chờ D3 dọn).
+
+### Hạn chế / ghi chú
+- Mới có schema v1 nên migration chưa thể thử thật: file schema cũ hơn bị từ chối `unsupportedVersion`; khi A thêm v2 phải có dump v1 + migration trên staging.
+- Không kiểm tra được dung lượng trống trước (không thêm package); `noSpace` suy ra từ lỗi IO.
+- Dataset cũ chưa được dọn: D3 làm chính sách dọn.
+- Còn treo từ trước: T21/Drive trong picker, T15 (cần máy thật).
+
+### Trạng thái task
+- ✅ Inspect/verify, ✅ preview+token, ✅ restore dataset mới + rollback, ✅ test T23–T29/T36/T42, ✅ thử tay emulator
+- 🔄 Migration thật: chờ schema v2
+
+### File bị ảnh hưởng
+- Tạo: `lib/features/backup/{domain/restore_failure.dart,data/backup_archive_reader.dart,data/restore_service.dart,presentation/restore_preview_screen.dart}`, `test/features/backup/restore_service_test.dart`
+- Sửa: `lib/app/router.dart` (khối routes D), `backup_providers.dart`, `backup_screen.dart`, `backup_debug_main.dart`, `test/features/backup/backup_test_support.dart`, `lib/features/backup/CLAUDE.md`, analysis (✅ D2)
+
+---

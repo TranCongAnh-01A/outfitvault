@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../data/backup_service.dart';
+import '../data/restore_service.dart';
 
 /// The one [BackupService] of the running dataset (it owns the operation
 /// mutex, so backup and restore must share this instance).
@@ -22,3 +23,15 @@ final backupServiceProvider = Provider<BackupService>(
 final backupOverviewProvider = FutureProvider.autoDispose<BackupOverview>(
   (ref) => ref.watch(backupServiceProvider).loadOverview(),
 );
+
+/// The restore side. Bootstrap overrides it with a [RestoreService] built on
+/// the same `OperationMutex` as [backupServiceProvider]'s service and a
+/// `DatasetSwitcher` that reopens the app on another dataset.
+final restoreServiceProvider = Provider<RestoreService>(
+  (ref) => throw UnimplementedError(
+    'restoreServiceProvider must be overridden by bootstrap',
+  ),
+);
+
+/// The verified backup the preview screen shows; null when none is staged.
+final restorePreviewProvider = StateProvider<RestorePreview?>((ref) => null);

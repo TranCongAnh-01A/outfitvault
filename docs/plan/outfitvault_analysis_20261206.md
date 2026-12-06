@@ -195,11 +195,11 @@ outfitvault/
 
 #### 📍 Phase D2: Khôi phục cơ bản và migration (PR-07A)
 - **Việc:**
-  - [ ] Inspect: format, version, minAppVersion, manifest, hash, archive safety (mục 9.6: whitelist path, giới hạn kích thước/entries).
-  - [ ] So `sqlite_master` với schema dump; `integrity_check`, `foreign_key_check`; migration chỉ trên staging.
-  - [ ] Preview `/settings/restore-preview` gắn với operation token + bytes staging đã xác minh.
-  - [ ] Restore vào datasetId mới, đổi `active_dataset.json` atomic, ghi `restore_info.json`, reload Riverpod/router.
-  - [ ] Test T23–T29, T36, T42.
+  - [x] ✅ Inspect: format, version, minAppVersion, manifest, hash, archive safety (mục 9.6: whitelist path, giới hạn kích thước/entries).
+  - [x] ✅ (migration chưa có vì mới schema v1; version cũ bị từ chối) So `sqlite_master` với schema dump; `integrity_check`, `foreign_key_check`; migration chỉ trên staging.
+  - [x] ✅ Preview `/settings/restore-preview` gắn với operation token + bytes staging đã xác minh.
+  - [x] ✅ Restore vào datasetId mới, đổi `active_dataset.json` atomic, ghi `restore_info.json`, reload Riverpod/router.
+  - [x] ✅ Test T23–T29, T36, T42.
 - **Xong khi:** roundtrip trên bản cài sạch khớp snapshot; backup hỏng hoặc version mới hơn bị từ chối mà dữ liệu hiện tại không đổi.
 
 #### 📍 Phase D3: Recovery và fault injection (PR-07B)

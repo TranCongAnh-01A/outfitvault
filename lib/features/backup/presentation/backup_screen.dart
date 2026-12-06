@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../app/theme/app_colors.dart';
 import '../application/backup_providers.dart';
 import '../data/backup_service.dart';
 import '../data/export_marker.dart';
 import '../domain/backup_failure.dart';
+import '../domain/restore_failure.dart';
 
 /// `/settings/backup` (spec 5.7): counts, last export, unsaved-changes state
 /// and the export / share actions.
@@ -81,6 +83,31 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
     }
   }
 
+  Future<void> _restore() async {
+    final service = ref.read(restoreServiceProvider);
+    setState(() {
+      _busy = true;
+      _message = null;
+    });
+    try {
+      final preview = await service.pickAndInspect();
+      if (!mounted) return;
+      if (preview == null) {
+        _show('Đã hủy. Dữ liệu hiện tại không thay đổi.');
+      } else {
+        ref.read(restorePreviewProvider.notifier).state = preview;
+        await context.push('/settings/restore-preview');
+        ref.invalidate(backupOverviewProvider);
+      }
+    } on RestoreException catch (e) {
+      if (mounted) _show(e.userMessage, error: true);
+    } on Object {
+      if (mounted) _show(RestoreFailure.unknown.message, error: true);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   void _show(String text, {bool error = false}) {
     setState(() {
       _message = text;
@@ -139,6 +166,12 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
             onPressed: _busy ? null : _share,
             icon: const Icon(Icons.share),
             label: const Text('Chia sẻ file sao lưu'),
+          ),
+          const SizedBox(height: Space.m),
+          OutlinedButton.icon(
+            onPressed: _busy ? null : _restore,
+            icon: const Icon(Icons.restore),
+            label: const Text('Khôi phục từ file'),
           ),
           if (_message != null) ...[
             const SizedBox(height: Space.l),

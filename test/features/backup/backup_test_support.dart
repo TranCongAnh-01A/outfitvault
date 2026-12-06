@@ -1,4 +1,6 @@
 import 'dart:convert';
+
+import 'package:archive/archive_io.dart';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -90,6 +92,9 @@ class FakeDocumentBridge extends DocumentBridge {
   int? reportedBytes;
   Future<void> Function()? duringCopy;
   File? destination;
+  String? openUri = 'content://fake/doc/open';
+  File? sourceZip;
+  Object? openCopyError;
   final copied = <String>[];
   final cancelled = <String>[];
 
@@ -98,6 +103,26 @@ class FakeDocumentBridge extends DocumentBridge {
     required String suggestedName,
     String mimeType = 'application/zip',
   }) async => createUri;
+
+  @override
+  Future<String?> pickOpenDocument({
+    List<String> mimeTypes = DocumentBridge.zipMimeTypes,
+  }) async => openUri;
+
+  @override
+  Future<int> copyUriToFile({
+    required String uri,
+    required String destPath,
+    int? maxBytes,
+    String? operationId,
+  }) async {
+    final error = openCopyError;
+    if (error != null) throw error;
+    final src = sourceZip!;
+    File(destPath).parent.createSync(recursive: true);
+    src.copySync(destPath);
+    return src.lengthSync();
+  }
 
   @override
   Future<int> copyFileToUri({
@@ -132,3 +157,51 @@ class FakeShareLauncher implements BackupShareLauncher {
 String readEntryText(List<int> bytes) => utf8.decode(bytes);
 
 String joinTmp(Directory root, String name) => p.join(root.path, name);
+
+/// Builds a backup ZIP from [files], taking the manifest of [base] and
+/// recomputing the file list (so hashes match) unless [keepFileList] is set.
+/// [manifestPatch] overrides top-level manifest fields.
+File craftZip(
+  File out, {
+  required Map<String, List<int>> files,
+  required Map<String, Object?> baseManifest,
+  Map<String, Object?> manifestPatch = const {},
+  bool keepFileList = false,
+  List<MapEntry<String, List<int>>> extraEntries = const [],
+}) {
+  final manifest = Map<String, Object?>.from(baseManifest)
+    ..addAll(manifestPatch);
+  if (!keepFileList) {
+    manifest['files'] = [
+      for (final e in files.entries)
+        if (e.key == 'database/outfitvault.sqlite' ||
+            RegExp(r'^media/[A-Za-z0-9_-]+\.(jpg|png)$').hasMatch(e.key))
+          {
+            'path': e.key,
+            'bytes': e.value.length,
+            'sha256': sha256.convert(e.value).toString(),
+          },
+    ];
+  }
+  final encoder = ZipFileEncoder()..create(out.path);
+  encoder.addArchiveFile(
+    ArchiveFile.string('manifest.json', jsonEncode(manifest)),
+  );
+  for (final e in files.entries) {
+    encoder.addArchiveFile(ArchiveFile.bytes(e.key, e.value));
+  }
+  for (final e in extraEntries) {
+    encoder.addArchiveFile(ArchiveFile.bytes(e.key, e.value));
+  }
+  encoder.closeSync();
+  return out;
+}
+
+/// Reads every file entry of a ZIP into memory (tests only).
+Map<String, List<int>> readZipEntries(File zip) {
+  final archive = ZipDecoder().decodeBytes(zip.readAsBytesSync());
+  return {
+    for (final e in archive)
+      if (e.isFile) e.name: e.readBytes()!,
+  };
+}
