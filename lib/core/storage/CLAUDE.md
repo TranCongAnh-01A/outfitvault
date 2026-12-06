@@ -19,6 +19,5 @@ Contract cho B/C/D (chỉ Phiên A sửa):
 - Không log đường dẫn/nội dung ảnh của người dùng.
 - Kotlin `DocumentBridge` chỉ nhận `content:` URI và đường dẫn nằm trong thư mục dữ liệu app; không lưu URI, không xin quyền persistable.
 
-## PoC (debug)
-`lib/core/storage/poc/` là mã thử Phase A3 (không thuộc release vì không được `main.dart` tham chiếu):
-`flutter run -t lib/core/storage/poc/poc_main.dart`. Phiên D không dùng lại mã này; viết BackupService riêng.
+## PoC
+Mã thử Phase A3 (`poc/`) đã bị xoá ở Phiên E (không được `main.dart` tham chiếu); xem lịch sử git nếu cần.

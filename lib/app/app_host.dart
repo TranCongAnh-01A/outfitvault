@@ -12,6 +12,7 @@ import '../features/backup/data/operation_mutex.dart';
 import '../features/backup/data/restore_service.dart';
 import 'app.dart';
 import 'bootstrap.dart';
+import 'recovery_error_app.dart';
 import 'providers.dart';
 import 'theme/theme_controller.dart';
 
@@ -84,6 +85,7 @@ class AppHostState extends State<AppHost> implements DatasetSwitcher {
       mutex: _mutex,
     );
     setState(() {
+      _failed = false;
       _services = s;
       _activeId = id;
       _notice = notice;
@@ -108,7 +110,15 @@ class AppHostState extends State<AppHost> implements DatasetSwitcher {
     final changed = datasetId != _activeId;
     // Throws when the dataset cannot be opened; the caller (RestoreService)
     // then rolls back and reopens the old one.
-    await _open(datasetId, notice: changed ? restoredNotice : null);
+    try {
+      await _open(datasetId, notice: changed ? restoredNotice : null);
+    } on Object {
+      // No scope is mounted now. Show the error screen instead of a spinner
+      // that never ends; a later successful open (the rollback reopening the
+      // old dataset) clears it.
+      if (mounted) setState(() => _failed = true);
+      rethrow;
+    }
   }
 
   @override
@@ -121,22 +131,10 @@ class AppHostState extends State<AppHost> implements DatasetSwitcher {
   Widget build(BuildContext context) {
     final s = _services;
     if (s == null) {
-      return MaterialApp(
+      if (_failed) return const DataOpenErrorApp();
+      return const MaterialApp(
         debugShowCheckedModeBanner: false,
-        home: Scaffold(
-          body: Center(
-            child: _failed
-                ? const Padding(
-                    padding: EdgeInsets.all(24),
-                    child: Text(
-                      'Không mở được dữ liệu. Dữ liệu của bạn vẫn còn trên '
-                      'máy; hãy đóng và mở lại ứng dụng.',
-                      textAlign: TextAlign.center,
-                    ),
-                  )
-                : const CircularProgressIndicator(),
-          ),
-        ),
+        home: Scaffold(body: Center(child: CircularProgressIndicator())),
       );
     }
     final backup = _backup!;
