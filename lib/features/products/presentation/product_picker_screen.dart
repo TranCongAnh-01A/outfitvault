@@ -1,0 +1,130 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../../app/providers.dart';
+import '../../../app/theme/app_colors.dart';
+import '../../../core/utils/money.dart';
+import '../../../core/utils/search_key.dart';
+import '../../../core/utils/url_utils.dart';
+import '../../../core/widgets/empty_state.dart';
+import '../../../core/widgets/media_image.dart';
+import '../data/product_repository.dart';
+
+/// Chooses an existing product (or creates one) for a slot. Pops the product id.
+class ProductPickerScreen extends ConsumerStatefulWidget {
+  const ProductPickerScreen({super.key, this.slotLabel});
+
+  final String? slotLabel;
+
+  @override
+  ConsumerState<ProductPickerScreen> createState() =>
+      _ProductPickerScreenState();
+}
+
+class _ProductPickerScreenState extends ConsumerState<ProductPickerScreen> {
+  String _query = '';
+
+  Future<void> _createNew() async {
+    final id = await context.push<String>(
+      '/products/new',
+      extra: widget.slotLabel,
+    );
+    if (id != null && mounted) context.pop(id);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final products = ref.watch(productListProvider);
+    final key = normalizeSearchKey(_query);
+    return Scaffold(
+      appBar: AppBar(title: const Text('Chọn món đồ')),
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: _createNew,
+        icon: const Icon(Icons.add),
+        label: const Text('Món mới'),
+      ),
+      body: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.all(Space.l),
+            child: TextField(
+              onChanged: (v) => setState(() => _query = v),
+              decoration: const InputDecoration(
+                prefixIcon: Icon(Icons.search),
+                hintText: 'Tìm món đã lưu',
+              ),
+            ),
+          ),
+          Expanded(
+            child: products.when(
+              loading: () => const Center(child: CircularProgressIndicator()),
+              error: (_, _) => const EmptyState(
+                icon: Icons.error_outline,
+                title: 'Chưa đọc được danh sách món',
+                message: 'Dữ liệu của bạn vẫn an toàn.',
+              ),
+              data: (all) {
+                final items = key.isEmpty
+                    ? all
+                    : all
+                          .where((e) => e.product.searchKey.contains(key))
+                          .toList();
+                if (items.isEmpty) {
+                  return EmptyState(
+                    icon: Icons.checkroom_outlined,
+                    title: all.isEmpty
+                        ? 'Chưa có món nào'
+                        : 'Không có món phù hợp',
+                    message: 'Bấm "Món mới" để thêm bằng ảnh hoặc link.',
+                  );
+                }
+                return ListView.builder(
+                  padding: const EdgeInsets.only(bottom: 88),
+                  itemCount: items.length,
+                  itemBuilder: (_, i) => _PickerTile(
+                    item: items[i],
+                    onTap: () => context.pop(items[i].product.id),
+                  ),
+                );
+              },
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _PickerTile extends StatelessWidget {
+  const _PickerTile({required this.item, required this.onTap});
+
+  final ProductListItem item;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final host = item.url == null ? null : parseHttpUrl(item.url!);
+    final sub = [
+      formatVnd(item.product.referencePriceVnd),
+      if (host != null) hostLabel(host),
+    ].join('  ·  ');
+    return ListTile(
+      leading: SizedBox(
+        width: 48,
+        height: 48,
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(8),
+          child: MediaThumb(mediaId: item.mediaId, placeholderIcon: Icons.link),
+        ),
+      ),
+      title: Text(
+        item.product.title,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      ),
+      subtitle: Text(sub),
+      onTap: onTap,
+    );
+  }
+}

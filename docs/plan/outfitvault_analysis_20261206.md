@@ -157,19 +157,19 @@ outfitvault/
 
 #### 📍 Phase B2: Outfit, Product, Slot (sau khi A1–A2 đã merge vào `main`; rebase `feat/app`)
 - **Việc:**
-  - [ ] OutfitRepository/ProductRepository qua DAO của A, giới hạn MVP (1 ảnh/Outfit, 1 ảnh + 1 link/Product, 1 món chính/Slot).
-  - [ ] Thư viện lưới 2 cột, tạo Outfit từ 1 ảnh, tên mặc định, yêu thích, xem ảnh toàn màn hình, sửa/xóa.
-  - [ ] Product: tạo/sửa/xóa/ẩn, `Đang dùng trong N bộ đồ`, `Tạo bản sao`, mở/copy link.
-  - [ ] Slot: thêm/xóa/sắp xếp, mặc định bắt buộc, menu đổi bắt buộc; chọn Product có sẵn hoặc mới.
-  - [ ] Test T01–T08, T38, T40, T50; đo UX-01 để quyết định có cắt ảnh hay không (ghi log, báo phiên chính).
+  - [x] ✅ OutfitRepository/ProductRepository qua DAO của A, giới hạn MVP (1 ảnh/Outfit, 1 ảnh + 1 link/Product, 1 món chính/Slot).
+  - [x] ✅ Thư viện lưới 2 cột, tạo Outfit từ 1 ảnh, tên mặc định, yêu thích, xem ảnh toàn màn hình, sửa/xóa.
+  - [x] ✅ Product: tạo/sửa/xóa/ẩn, `Đang dùng trong N bộ đồ`, `Tạo bản sao`, mở/copy link.
+  - [x] ✅ Slot: thêm/xóa/sắp xếp, mặc định bắt buộc, menu đổi bắt buộc; chọn Product có sẵn hoặc mới.
+  - [~] ⚠️ (test xong, chưa đo UX-01 trên người dùng thật) Test T01–T08, T38, T40, T50; đo UX-01 để quyết định có cắt ảnh hay không (ghi log, báo phiên chính).
 - **Xong khi:** lưu được một bộ hoàn chỉnh offline; 1 Product dùng chung nhiều Outfit; xóa Outfit không xóa Product/ảnh đang dùng.
 
 #### 📍 Phase B3: Sở hữu, chi phí, tìm kiếm, Settings
 - **Việc:**
-  - [ ] purchase_status tách is_archived; Wishlist/Wardrobe là query; công tắc xem món ẩn.
-  - [ ] Tổng giá tham khảo/còn muốn mua/đã đặt, khử trùng Product ID, phân biệt null/0; tiến độ + Ready to Wear (T09, T11, T12, T37, T43, T47).
-  - [ ] Tìm kiếm qua search_key, lọc danh mục/trạng thái/giá đã biết, sửa tên nhanh.
-  - [ ] Settings: theme, phiên bản app + schema, dung lượng, dọn thumbnail; chừa chỗ cho mục Sao lưu (D gắn vào).
+  - [x] ✅ purchase_status tách is_archived; Wishlist/Wardrobe là query; công tắc xem món ẩn.
+  - [x] ✅ Tổng giá tham khảo/còn muốn mua/đã đặt, khử trùng Product ID, phân biệt null/0; tiến độ + Ready to Wear (T09, T11, T12, T37, T43, T47).
+  - [x] ✅ Tìm kiếm qua search_key, lọc danh mục/trạng thái/giá đã biết, sửa tên nhanh.
+  - [x] ✅ Settings: theme, phiên bản app + schema, dung lượng, dọn thumbnail; chừa chỗ cho mục Sao lưu (D gắn vào).
 - **Xong khi:** đổi sở hữu một lần thì mọi Outfit cập nhật; ẩn món không mất sở hữu; test pass. Merge `feat/app` sau khi người dùng duyệt.
 
 ### Phiên C: Quick Add (nhánh `feat/quick-add`) — PR-05 (bắt đầu sau khi B2 đã merge)

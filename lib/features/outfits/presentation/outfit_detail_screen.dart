@@ -1,0 +1,410 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../../app/providers.dart';
+import '../../../app/theme/app_colors.dart';
+import '../../../core/utils/link_actions.dart';
+import '../../../core/utils/money.dart';
+import '../../../core/widgets/empty_state.dart';
+import '../../../core/widgets/feedback.dart';
+import '../../../core/widgets/media_image.dart';
+import '../data/outfit_repository.dart';
+import '../domain/outfit_metrics.dart';
+
+class OutfitDetailScreen extends ConsumerWidget {
+  const OutfitDetailScreen({super.key, required this.outfitId});
+
+  final String outfitId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final async = ref.watch(outfitDetailProvider(outfitId));
+    final detail = async.valueOrNull;
+    if (detail == null) {
+      return Scaffold(
+        appBar: AppBar(),
+        body: async.isLoading
+            ? const Center(child: CircularProgressIndicator())
+            : const EmptyState(
+                icon: Icons.search_off,
+                title: 'Không tìm thấy bộ đồ',
+                message: 'Bộ đồ này có thể đã bị xóa.',
+              ),
+      );
+    }
+    final repo = ref.read(outfitRepositoryProvider);
+    final outfit = detail.outfit;
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(outfit.title, overflow: TextOverflow.ellipsis),
+        actions: [
+          IconButton(
+            tooltip: outfit.favorite ? 'Bỏ yêu thích' : 'Yêu thích',
+            icon: Icon(
+              outfit.favorite ? Icons.favorite : Icons.favorite_border,
+            ),
+            onPressed: () => guarded(
+              context,
+              () => repo.setFavorite(outfitId, !outfit.favorite),
+            ),
+          ),
+          PopupMenuButton<String>(
+            onSelected: (v) async {
+              if (v == 'edit') {
+                await context.push('/outfits/$outfitId/edit');
+              } else if (v == 'delete') {
+                final ok = await confirm(
+                  context,
+                  title: 'Xóa bộ đồ?',
+                  message:
+                      'Các món đồ trong thư viện vẫn được giữ lại. Ảnh bộ đồ sẽ bị xóa khi không còn nơi nào dùng.',
+                  action: 'Xóa',
+                );
+                if (ok && context.mounted) {
+                  await guarded(context, () => repo.delete(outfitId));
+                  if (context.mounted) context.pop();
+                }
+              }
+            },
+            itemBuilder: (_) => const [
+              PopupMenuItem(value: 'edit', child: Text('Sửa')),
+              PopupMenuItem(value: 'delete', child: Text('Xóa bộ đồ')),
+            ],
+          ),
+        ],
+      ),
+      body: ListView(
+        padding: const EdgeInsets.only(bottom: Space.xxl),
+        children: [
+          if (detail.coverMediaId != null)
+            GestureDetector(
+              onTap: () => openImageViewer(context, detail.coverMediaId!),
+              child: SizedBox(
+                height: 360,
+                child: MediaThumb(
+                  mediaId: detail.coverMediaId,
+                  fit: BoxFit.cover,
+                ),
+              ),
+            ),
+          _MetricsBlock(metrics: OutfitMetrics.fromSlots(detail.slots)),
+          if (outfit.notes != null || outfit.sourceUrl != null)
+            Padding(
+              padding: const EdgeInsets.all(Space.l),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (outfit.notes != null) Text(outfit.notes!),
+                  if (outfit.sourceUrl != null)
+                    TextButton.icon(
+                      onPressed: () => openLink(context, outfit.sourceUrl!),
+                      icon: const Icon(Icons.open_in_new, size: 18),
+                      label: const Text('Mở nguồn cảm hứng'),
+                    ),
+                ],
+              ),
+            ),
+          const Divider(height: 1),
+          for (var i = 0; i < detail.slots.length; i++)
+            _SlotTile(
+              outfitId: outfitId,
+              slot: detail.slots[i],
+              isFirst: i == 0,
+              isLast: i == detail.slots.length - 1,
+            ),
+          Padding(
+            padding: const EdgeInsets.all(Space.l),
+            child: OutlinedButton.icon(
+              onPressed: () => _addSlot(context, ref),
+              icon: const Icon(Icons.add),
+              label: const Text('Thêm món'),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _addSlot(BuildContext context, WidgetRef ref) async {
+    final picked = await showDialog<({String label, String? categoryId})>(
+      context: context,
+      builder: (_) => const _AddSlotDialog(),
+    );
+    if (picked == null || !context.mounted) return;
+    final slotId = await guarded(
+      context,
+      () => ref
+          .read(outfitRepositoryProvider)
+          .addSlot(
+            outfitId,
+            label: picked.label,
+            categoryId: picked.categoryId,
+          ),
+    );
+    if (slotId != null && context.mounted) {
+      await pickProductForSlot(context, ref, slotId, picked.label);
+    }
+  }
+}
+
+class _AddSlotDialog extends ConsumerStatefulWidget {
+  const _AddSlotDialog();
+
+  @override
+  ConsumerState<_AddSlotDialog> createState() => _AddSlotDialogState();
+}
+
+class _AddSlotDialogState extends ConsumerState<_AddSlotDialog> {
+  final _controller = TextEditingController();
+  String? _categoryId;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final categories = ref.watch(categoriesProvider).valueOrNull ?? const [];
+    return AlertDialog(
+      title: const Text('Thêm món'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          TextField(
+            controller: _controller,
+            autofocus: true,
+            decoration: const InputDecoration(
+              labelText: 'Tên vị trí',
+              hintText: 'Ví dụ: Áo ngoài, Giày',
+            ),
+          ),
+          const SizedBox(height: Space.m),
+          Wrap(
+            spacing: Space.s,
+            children: [
+              for (final c in categories)
+                ChoiceChip(
+                  label: Text(c.name),
+                  selected: _categoryId == c.id,
+                  onSelected: (_) => setState(() {
+                    _categoryId = c.id;
+                    _controller.text = c.name;
+                  }),
+                ),
+            ],
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Hủy'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.pop(context, (
+            label: _controller.text,
+            categoryId: _categoryId,
+          )),
+          child: const Text('Thêm'),
+        ),
+      ],
+    );
+  }
+}
+
+/// Opens the product picker and stores the choice in [slotId].
+Future<void> pickProductForSlot(
+  BuildContext context,
+  WidgetRef ref,
+  String slotId,
+  String slotLabel,
+) async {
+  final productId = await context.push<String>(
+    '/products/pick',
+    extra: slotLabel,
+  );
+  if (productId != null && context.mounted) {
+    await guarded(
+      context,
+      () =>
+          ref.read(outfitRepositoryProvider).setSlotProduct(slotId, productId),
+    );
+  }
+}
+
+class _MetricsBlock extends StatelessWidget {
+  const _MetricsBlock({required this.metrics});
+
+  final OutfitMetrics metrics;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final m = metrics;
+    final lines = <String>[
+      if (m.wishlistVnd > 0) 'Còn muốn mua: ${formatVnd(m.wishlistVnd)}',
+      if (m.orderedVnd > 0) 'Đã đặt: ${formatVnd(m.orderedVnd)}',
+      if (m.totalReferenceVnd > 0 || m.unknownPriceCount > 0)
+        'Tổng giá tham khảo: ${formatVnd(m.totalReferenceVnd)}'
+            '${m.unknownPriceCount > 0 ? ' · ${m.unknownPriceCount} món chưa có giá' : ''}',
+    ];
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(Space.l, Space.l, Space.l, Space.m),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          for (final l in lines) Text(l, style: theme.textTheme.bodyMedium),
+          const SizedBox(height: Space.xs),
+          if (!m.hasRequired)
+            Text(
+              'Chưa thiết lập món bắt buộc',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            )
+          else ...[
+            Text(
+              'Đã có ${m.requiredOwned}/${m.requiredTotal} món bắt buộc',
+              style: theme.textTheme.bodyMedium,
+            ),
+            if (m.readyToWear)
+              Padding(
+                padding: const EdgeInsets.only(top: Space.s),
+                child: Chip(
+                  avatar: Icon(
+                    Icons.check_circle,
+                    color: theme.colorScheme.tertiary,
+                  ),
+                  label: const Text('Sẵn sàng để mặc'),
+                ),
+              ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _SlotTile extends ConsumerWidget {
+  const _SlotTile({
+    required this.outfitId,
+    required this.slot,
+    required this.isFirst,
+    required this.isLast,
+  });
+
+  final String outfitId;
+  final SlotView slot;
+  final bool isFirst;
+  final bool isLast;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final repo = ref.read(outfitRepositoryProvider);
+    final theme = Theme.of(context);
+    final subtitle = slot.hasProduct
+        ? '${slot.productTitle}  ·  ${formatVnd(slot.referencePriceVnd)}'
+        : 'Chưa chọn món';
+    return ListTile(
+      minVerticalPadding: Space.m,
+      leading: SizedBox(
+        width: 48,
+        height: 48,
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(8),
+          child: MediaThumb(
+            mediaId: slot.mediaId,
+            placeholderIcon: slot.hasProduct
+                ? Icons.checkroom_outlined
+                : Icons.add,
+          ),
+        ),
+      ),
+      title: Text(
+        slot.isRequired ? slot.label : '${slot.label} (không bắt buộc)',
+      ),
+      subtitle: Text(
+        subtitle,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: theme.textTheme.bodySmall?.copyWith(
+          color: slot.hasProduct ? null : theme.colorScheme.onSurfaceVariant,
+        ),
+      ),
+      onTap: () => slot.hasProduct
+          ? context.push('/products/${slot.productId}')
+          : pickProductForSlot(context, ref, slot.slotId, slot.label),
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (slot.url != null)
+            IconButton(
+              tooltip: 'Mở link mua',
+              icon: const Icon(Icons.open_in_new),
+              onPressed: () => openLink(context, slot.url!),
+            ),
+          PopupMenuButton<String>(
+            tooltip: 'Tùy chọn',
+            onSelected: (v) async {
+              switch (v) {
+                case 'pick':
+                  await pickProductForSlot(
+                    context,
+                    ref,
+                    slot.slotId,
+                    slot.label,
+                  );
+                case 'clear':
+                  await guarded(
+                    context,
+                    () => repo.setSlotProduct(slot.slotId, null),
+                  );
+                case 'required':
+                  await guarded(
+                    context,
+                    () => repo.setRequired(slot.slotId, !slot.isRequired),
+                  );
+                case 'up':
+                  await guarded(
+                    context,
+                    () => repo.moveSlot(outfitId, slot.slotId, -1),
+                  );
+                case 'down':
+                  await guarded(
+                    context,
+                    () => repo.moveSlot(outfitId, slot.slotId, 1),
+                  );
+                case 'delete':
+                  await guarded(context, () => repo.deleteSlot(slot.slotId));
+              }
+            },
+            itemBuilder: (_) => [
+              PopupMenuItem(
+                value: 'pick',
+                child: Text(slot.hasProduct ? 'Đổi món' : 'Chọn món'),
+              ),
+              if (slot.hasProduct)
+                const PopupMenuItem(
+                  value: 'clear',
+                  child: Text('Gỡ món khỏi vị trí này'),
+                ),
+              PopupMenuItem(
+                value: 'required',
+                child: Text(slot.isRequired ? 'Không bắt buộc' : 'Bắt buộc'),
+              ),
+              if (!isFirst)
+                const PopupMenuItem(value: 'up', child: Text('Chuyển lên')),
+              if (!isLast)
+                const PopupMenuItem(value: 'down', child: Text('Chuyển xuống')),
+              const PopupMenuItem(value: 'delete', child: Text('Xóa vị trí')),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
