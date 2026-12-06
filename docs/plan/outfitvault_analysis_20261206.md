@@ -123,27 +123,27 @@ outfitvault/
 
 #### 📍 Phase A1: Drift schema và dataset
 - **Việc:**
-  - [ ] Bảng MVP, FK, CHECK, index, partial unique index (mục 7.2–7.4); `PRAGMA foreign_keys=ON` mỗi connection; WAL.
-  - [ ] Trigger data_revision trên mọi bảng nghiệp vụ (mục 7.6); seed dataset_meta id=1, categories mặc định.
-  - [ ] Schema dump version 1 bằng drift_dev vào `drift_schemas/`; khung test migration.
-  - [ ] `DatasetPaths` + `control/active_dataset.json` (đọc/ghi atomic); mở DB theo dataset đang hoạt động.
-  - [ ] Test: ràng buộc, cascade/set null, trigger tăng revision cho insert/update/delete (một phần T44).
+  - [x] ✅ Bảng MVP, FK, CHECK, index, partial unique index (mục 7.2–7.4); `PRAGMA foreign_keys=ON` mỗi connection; WAL.
+  - [x] ✅ Trigger data_revision trên mọi bảng nghiệp vụ (mục 7.6); seed dataset_meta id=1, categories mặc định.
+  - [x] ✅ Schema dump version 1 bằng drift_dev vào `drift_schemas/`; khung test migration.
+  - [x] ✅ `DatasetPaths` + `control/active_dataset.json` (đọc/ghi atomic); mở DB theo dataset đang hoạt động.
+  - [x] ✅ Test: ràng buộc, cascade/set null, trigger tăng revision cho insert/update/delete (một phần T44).
 - **Xong khi:** `flutter test` pass các test schema/trigger; schema dump có trong repo.
 
 #### 📍 Phase A2: Ảnh và vòng đời media
 - **Việc:**
-  - [ ] `MediaStore`: nhận ảnh từ picker → staging → kiểm tra decode → áp EXIF orientation, bỏ GPS → quy tắc JPEG/PNG (mục 8) → rename tên UUID → trả mediaId để caller commit DB.
-  - [ ] Thumbnail 320–480px theo nhu cầu trong `cache/thumbnails/`, xử lý ngoài UI isolate.
-  - [ ] GC media hết tham chiếu + `GcController.pause/resume`; dọn orphan khi khởi động.
-  - [ ] Test vòng đời ảnh (T15, T51), GC không xóa ảnh đang được tham chiếu.
-- **Xong khi:** test pass; xóa ảnh nguồn không mất ảnh local (thử tay trên thiết bị).
+  - [x] ✅ `MediaStore`: nhận ảnh từ picker → staging → kiểm tra decode → áp EXIF orientation, bỏ GPS → quy tắc JPEG/PNG (mục 8) → rename tên UUID → trả mediaId để caller commit DB.
+  - [x] ✅ Thumbnail 320–480px theo nhu cầu trong `cache/thumbnails/`, xử lý ngoài UI isolate.
+  - [x] ✅ GC media hết tham chiếu + `GcController.pause/resume`; dọn orphan khi khởi động.
+  - [x] ✅ Test vòng đời ảnh (T15, T51), GC không xóa ảnh đang được tham chiếu.
+- **Xong khi:** test pass; xóa ảnh nguồn không mất ảnh local (thử tay trên thiết bị). *(Test tự động ✅; thử tay trên thiết bị gộp vào A3.)*
 
 #### 📍 Phase A3: DocumentBridge và bản thử snapshot (PoC)
 - **Việc:**
-  - [ ] `DocumentBridge.kt` + Dart wrapper: `copyFileToUri`, `copyUriToFile` (streaming, xử lý cancel/null URI/lỗi quyền).
-  - [ ] Hàm `snapshotTo(path)` bằng `VACUUM INTO`; thử trong lúc đang có thao tác ghi song song (T19).
-  - [ ] Màn hình debug ẩn (chỉ bản debug): 1 Outfit + vài ảnh → snapshot → ZIP thô → khôi phục vào dataset thử; ghi kích thước/thời gian.
-  - [ ] Thử picker trên điện thoại thật: ghi nhận Drive có trong picker không, fallback local.
+  - [x] ✅ `DocumentBridge.kt` + Dart wrapper: `copyFileToUri`, `copyUriToFile` (streaming, xử lý cancel/null URI/lỗi quyền).
+  - [x] ✅ Hàm `snapshotTo(path)` bằng `VACUUM INTO`; thử trong lúc đang có thao tác ghi song song (T19).
+  - [x] ✅ Màn hình debug ẩn (chỉ bản debug): 1 Outfit + vài ảnh → snapshot → ZIP thô → khôi phục vào dataset thử; ghi kích thước/thời gian.
+  - [~] ⚠️ (chưa có máy thật cắm vào; đã thử SAF khứ hồi trên emulator, Drive chưa biết) Thử picker trên điện thoại thật: ghi nhận Drive có trong picker không, fallback local.
 - **Xong khi:** PoC khôi phục đủ dữ liệu và ảnh; kết quả `VACUUM INTO` + Drive picker ghi vào log. **Nếu `VACUUM INTO` không chạy được: dừng, nhắn phiên chính** (ảnh hưởng thiết kế Phiên D).
 
 ### Phiên B: App và tính năng (nhánh `feat/app`) — PR-01 (UI) + PR-03 + PR-04
