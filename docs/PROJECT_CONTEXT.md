@@ -8,7 +8,7 @@
 
 ## 1. Tổng quan Dự án
 - **Tên dự án:** OutfitVault
-- **Thư mục:** `D:- **Thư mục:** `D:.Project_me\outfitvault`4.Project_meoutfitvault`
+- **Thư mục:** `D:\04.Project_me\outfitvault`
 - **Mục tiêu chính:** ...
 - **Đối tượng người dùng:** ...
 - **Trạng thái hiện tại:** Khởi động — mới tạo `docs/`, chưa có code, chờ file kế hoạch
