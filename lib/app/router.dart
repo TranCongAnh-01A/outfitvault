@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import '../features/backup/presentation/backup_screen.dart'; // D
+import '../features/backup/presentation/restore_preview_screen.dart'; // D
 import '../features/outfits/presentation/outfits_screen.dart';
 import '../features/settings/presentation/settings_screen.dart';
 import '../features/wardrobe/presentation/wardrobe_screen.dart';
@@ -76,6 +78,12 @@ GoRouter createRouter() => GoRouter(
     GoRoute(path: '/search', builder: (_, _) => const SearchScreen()),
     // routes: C
     // routes: D
+    GoRoute(path: '/settings/backup', builder: (_, _) => const BackupScreen()),
+    GoRoute(
+      path: '/settings/restore-preview',
+      builder: (_, _) => const RestorePreviewScreen(),
+    ),
+    // end routes: D
   ],
   errorBuilder: (_, _) =>
       const Scaffold(body: Center(child: Text('Không tìm thấy trang'))),

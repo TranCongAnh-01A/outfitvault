@@ -186,28 +186,28 @@ outfitvault/
 
 #### 📍 Phase D1: Tạo bản sao lưu (PR-06)
 - **Việc:**
-  - [ ] Operation mutex + GC pause (luôn bật lại GC kể cả khi lỗi); `VACUUM INTO` qua `snapshotTo` của A; đọc revision R từ snapshot.
-  - [ ] Manifest (mục 9.3), SHA-256 streaming, ZIP `.partial` (SQLite DEFLATE, media STORE), kiểm tra rồi rename.
-  - [ ] `ACTION_CREATE_DOCUMENT` qua DocumentBridge; FileProvider + Share Sheet; `export_marker.json` chỉ ghi sau khi stream đóng thành công.
-  - [ ] Màn hình `/settings/backup` (số lượng, lần xuất gần nhất, trạng thái chưa sao lưu).
-  - [ ] Test T19–T22, T33, T41, T44, T48, T49.
+  - [x] ✅ Operation mutex + GC pause (luôn bật lại GC kể cả khi lỗi); `VACUUM INTO` qua `snapshotTo` của A; đọc revision R từ snapshot.
+  - [x] ✅ Manifest (mục 9.3), SHA-256 streaming, ZIP `.partial` (SQLite DEFLATE, media STORE), kiểm tra rồi rename.
+  - [x] ✅ `ACTION_CREATE_DOCUMENT` qua DocumentBridge; FileProvider + Share Sheet; `export_marker.json` chỉ ghi sau khi stream đóng thành công.
+  - [x] ✅ Màn hình `/settings/backup` (số lượng, lần xuất gần nhất, trạng thái chưa sao lưu).
+  - [x] ✅ Test T19, T20, T22, T33, T41, T44, T48, T49 (host + emulator); T21 (Drive thật) 🔄 chưa thử, cần điện thoại thật.
 - **Xong khi:** ZIP đủ DB/ảnh, không có temp/cache/đường dẫn tuyệt đối; hủy hoặc lỗi ghi thì không ghi marker.
 
 #### 📍 Phase D2: Khôi phục cơ bản và migration (PR-07A)
 - **Việc:**
-  - [ ] Inspect: format, version, minAppVersion, manifest, hash, archive safety (mục 9.6: whitelist path, giới hạn kích thước/entries).
-  - [ ] So `sqlite_master` với schema dump; `integrity_check`, `foreign_key_check`; migration chỉ trên staging.
-  - [ ] Preview `/settings/restore-preview` gắn với operation token + bytes staging đã xác minh.
-  - [ ] Restore vào datasetId mới, đổi `active_dataset.json` atomic, ghi `restore_info.json`, reload Riverpod/router.
-  - [ ] Test T23–T29, T36, T42.
+  - [x] ✅ Inspect: format, version, minAppVersion, manifest, hash, archive safety (mục 9.6: whitelist path, giới hạn kích thước/entries).
+  - [x] ✅ (migration chưa có vì mới schema v1; version cũ bị từ chối) So `sqlite_master` với schema dump; `integrity_check`, `foreign_key_check`; migration chỉ trên staging.
+  - [x] ✅ Preview `/settings/restore-preview` gắn với operation token + bytes staging đã xác minh.
+  - [x] ✅ Restore vào datasetId mới, đổi `active_dataset.json` atomic, ghi `restore_info.json`, reload Riverpod/router.
+  - [x] ✅ Test T23–T29, T36, T42.
 - **Xong khi:** roundtrip trên bản cài sạch khớp snapshot; backup hỏng hoặc version mới hơn bị từ chối mà dữ liệu hiện tại không đổi.
 
 #### 📍 Phase D3: Recovery và fault injection (PR-07B)
 - **Việc:**
-  - [ ] `operation_journal.json` (old/new datasetId, giai đoạn); khi khởi động thì hoàn tất hoặc rollback.
-  - [ ] Debug flag dừng tại từng giai đoạn; kịch bản kill bằng `adb shell am kill` / force stop (thủ công, ghi kết quả).
-  - [ ] Fault injection: DB staging hỏng, hết chỗ, hủy, mất mạng khi đọc URI Drive (T30–T32).
-  - [ ] Dọn dataset cũ theo chính sách sau khi restore thành công.
+  - [x] ✅ `operation_journal.json` (old/new datasetId, giai đoạn); khi khởi động thì hoàn tất hoặc rollback.
+  - [x] ✅ Debug flag dừng tại từng giai đoạn; kịch bản kill bằng `adb shell am kill` / force stop (thủ công, ghi kết quả).
+  - [x] ✅ Fault injection: DB staging hỏng, hết chỗ, hủy, mất mạng khi đọc URI Drive (T30–T32).
+  - [x] ✅ Dọn dataset cũ theo chính sách sau khi restore thành công.
 - **Xong khi:** kill app ở bất kỳ giai đoạn nào đều kết thúc ở đúng một dataset nguyên vẹn. Sau đó **Opus phiên chính review** toàn bộ `feat/backup` rồi mới merge.
 
 ### Phiên E: Kiểm chứng và phát hành (nhánh `main`) — PR-08 (sau khi A, B, C, D đã merge)
