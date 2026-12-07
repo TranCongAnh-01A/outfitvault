@@ -11,6 +11,7 @@ import '../../../app/theme/theme_controller.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/utils/number_format.dart';
 import '../../../core/widgets/feedback.dart';
+import '../../../core/widgets/media_image.dart';
 
 class _DataStats {
   const _DataStats(
@@ -107,7 +108,7 @@ class SettingsScreen extends ConsumerWidget {
                 () => ref.read(servicesProvider).thumbnails.clear(),
               );
               ref.invalidate(_statsProvider);
-              ref.invalidate(thumbnailProvider);
+              forgetThumbnails(ref);
               if (context.mounted) {
                 ScaffoldMessenger.of(context).showSnackBar(
                   const SnackBar(content: Text('Đã dọn bộ nhớ đệm ảnh.')),

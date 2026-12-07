@@ -2,7 +2,6 @@ import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-import 'package:path/path.dart' as p;
 
 import '../../app/theme/app_colors.dart';
 import '../utils/image_framing.dart';
@@ -89,9 +88,7 @@ class _ImageAdjustScreenState extends State<ImageAdjustScreen> {
         framing: _framing,
         frameAspect: widget.frameAspect,
         // Own sub-folder so pruning only ever touches files written here.
-        outputDir: Directory(
-          p.join(Directory.systemTemp.path, 'outfitvault_framed'),
-        ),
+        outputDir: framedTempDir(),
       );
     } on FileSystemException {
       path = null;
