@@ -50,6 +50,8 @@
 | `log_20261207_ux2.md` | 2026-12-07 | Nhật ký phiên UX vòng 2 (kèm chức năng chỉnh ảnh) | [./log/log_20261207_ux2.md](./log/log_20261207_ux2.md) |
 | `outfitvault_ux_fix2_20261207.md` | 2026-12-07 | Kết quả sửa UX vòng 2 (UX2-01…22), ảnh sau khi sửa | [./review/outfitvault_ux_fix2_20261207.md](./review/outfitvault_ux_fix2_20261207.md) |
 | `log_20261207_uxfix2.md` | 2026-12-07 | Nhật ký phiên sửa UX vòng 2 | [./log/log_20261207_uxfix2.md](./log/log_20261207_uxfix2.md) |
+| `outfitvault_ux_review3_20261207.md` | 2026-12-07 | Báo cáo UX vòng 3 (bản release, dữ liệu thật Shopee): vòng 2 đạt 21/22, 18 vấn đề mới (ảnh không đưa vào git) | [./review/outfitvault_ux_review3_20261207.md](./review/outfitvault_ux_review3_20261207.md) |
+| `log_20261207_ux3.md` | 2026-12-07 | Nhật ký phiên UX vòng 3 | [./log/log_20261207_ux3.md](./log/log_20261207_ux3.md) |
 
 ## 4. Cấu trúc Thư mục Tổng quan
 > 💡 **Quy hoạch tài liệu:** mỗi loại tài liệu có thư mục riêng (xem `WORKING_RULES.md` mục 1.1).
@@ -74,6 +76,7 @@ docs/
 │   ├── log_20261207_phienC.md
 │   ├── log_20261207_phienE.md
 │   ├── log_20261207_ux2.md
+│   ├── log_20261207_ux3.md
 │   ├── log_20261207_uxfix.md
 │   ├── log_20261207_uxfix2.md
 │   ├── screens_phienB/
@@ -94,6 +97,7 @@ docs/
 │   ├── outfitvault_ux_fix2_20261207.md
 │   ├── outfitvault_ux_review_20261207.md
 │   ├── outfitvault_ux_review2_20261207.md
+│   ├── outfitvault_ux_review3_20261207.md
 │   ├── screens_phienE/
 │   ├── screens_ux/
 │   ├── screens_ux2/
