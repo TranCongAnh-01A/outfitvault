@@ -8,6 +8,7 @@ import '../../../app/providers.dart';
 import '../../../app/theme/app_colors.dart';
 import '../../../core/widgets/image_adjust_screen.dart';
 import '../../../core/utils/money.dart';
+import '../../../core/utils/search_key.dart';
 import '../../../core/utils/vnd_input_formatter.dart';
 import '../../../core/utils/url_utils.dart';
 import '../../../core/widgets/discard_guard.dart';
@@ -33,6 +34,7 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
   final _purchase = TextEditingController();
   final _notes = TextEditingController();
   String? _categoryId;
+  var _categoryPrefilled = false;
   String? _imagePath;
 
   /// The picked original, to adjust again with "Chỉnh lại" (UX3-13).
@@ -191,6 +193,22 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
       _initial = _values;
       _filling = false;
     }
+    // UX4-04: a new item made for a position ("Giày") starts in the
+    // category named like it, so it shows under that filter and is offered
+    // first next time. It counts as the starting value: Back asks nothing.
+    final label = widget.suggestionLabel;
+    if (!_isEdit && !_categoryPrefilled && label != null) {
+      if (categories.isNotEmpty) {
+        _categoryPrefilled = true;
+        final match = categories.where(
+          (c) => normalizeSearchKey(c.name) == normalizeSearchKey(label),
+        );
+        if (match.isNotEmpty && _categoryId == null) {
+          _categoryId = match.first.id;
+          _initial = [..._initial.take(5), _categoryId];
+        }
+      }
+    }
     final Widget image;
     if (_imagePath != null) {
       image = Image.file(File(_imagePath!), fit: BoxFit.contain);
@@ -286,6 +304,8 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
                   ),
                   const SizedBox(height: Space.m),
                   DropdownButtonFormField<String?>(
+                    // Rebuilt once the category is prefilled (UX4-04).
+                    key: ValueKey('category-$_categoryPrefilled'),
                     initialValue: categories.any((c) => c.id == _categoryId)
                         ? _categoryId
                         : null,

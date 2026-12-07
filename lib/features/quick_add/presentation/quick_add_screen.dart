@@ -18,6 +18,8 @@ import '../../../core/widgets/discard_guard.dart';
 import '../../../core/widgets/feedback.dart';
 import '../../../core/widgets/save_bar.dart';
 import '../../outfits/data/outfit_repository.dart';
+import '../../outfits/domain/slot_reuse.dart';
+import '../../outfits/presentation/outfit_detail_screen.dart';
 import '../application/quick_add_providers.dart';
 import '../domain/url_extraction.dart';
 
@@ -58,6 +60,16 @@ class _QuickAddScreenState extends ConsumerState<QuickAddScreen> {
   String? _imagePath;
   String? _outfitId;
   String? _slotId;
+
+  /// The user chose the position themselves; it is no longer re-guessed
+  /// when the name or category changes (UX4-03).
+  var _slotPickedByUser = false;
+
+  /// A position to create on Save ("Vị trí mới…", UX4-03); [_slotId] is
+  /// then [_newSlotValue].
+  SlotChoice? _newSlot;
+  static const _newSlotValue = '__new_slot__';
+  var _slotFieldVersion = 0;
   String? _urlError;
   String? _priceError;
   String? _slotError;
@@ -94,6 +106,7 @@ class _QuickAddScreenState extends ConsumerState<QuickAddScreen> {
         if (mounted) setState(() {});
       });
     }
+    _title.addListener(_reguessSlot);
     _loadLastOutfit();
   }
 
@@ -108,15 +121,20 @@ class _QuickAddScreenState extends ConsumerState<QuickAddScreen> {
     }
   }
 
-  /// UX2-04: choosing an outfit preselects its first empty position, so
+  /// UX2-04: choosing an outfit preselects an empty position, so
   /// "Gắn vào bộ đồ" never silently means "not attached".
-  /// A [remembered] outfit (last time's choice) is only kept when it has an
-  /// empty position; otherwise the form would block Save for a choice the
+  /// UX4-03: only a position that fits the item (its category, or its name
+  /// in the item's name); otherwise the user picks — jeans used to land in
+  /// the only empty position, "Giày".
+  /// A [remembered] outfit (last time's choice) is only kept when such a
+  /// position exists; otherwise the form would block Save for a choice the
   /// user never made.
   Future<void> _chooseOutfit(String? id, {bool remembered = false}) async {
     setState(() {
       _outfitId = id;
       _slotId = null;
+      _newSlot = null;
+      _slotPickedByUser = false;
       _slotError = null;
     });
     if (id == null) return;
@@ -124,12 +142,78 @@ class _QuickAddScreenState extends ConsumerState<QuickAddScreen> {
     if (!mounted || _outfitId != id || _slotId != null || detail == null) {
       return;
     }
-    final empty = detail.slots.where((s) => !s.hasProduct);
-    if (empty.isNotEmpty) {
-      setState(() => _slotId = empty.first.slotId);
+    final fit = _fittingSlot(detail.slots);
+    if (fit != null) {
+      setState(() => _slotId = fit.slotId);
     } else if (remembered) {
       setState(() => _outfitId = null);
     }
+  }
+
+  /// Name the item will be saved under: what was typed, else the suggestion.
+  String? get _effectiveName {
+    final typed = _title.text.trim();
+    if (typed.isNotEmpty) return typed;
+    final link = parseHttpUrl(_url.text);
+    return _sharedName ?? (link == null ? null : nameFromUrlSlug(link));
+  }
+
+  SlotView? _fittingSlot(List<SlotView> slots) {
+    final categories = ref.read(categoriesProvider).valueOrNull ?? const [];
+    final category = categories.where((c) => c.id == _categoryId);
+    return suggestedEmptySlot(
+      slots,
+      categoryId: _categoryId,
+      categoryName: category.isEmpty ? null : category.first.name,
+      name: _effectiveName,
+    );
+  }
+
+  /// UX4-03: a guessed position follows the name and category as they
+  /// change, until the user picks one.
+  void _reguessSlot() {
+    if (!mounted || _slotPickedByUser || _outfitId == null) return;
+    final detail = ref.read(outfitDetailProvider(_outfitId!)).valueOrNull;
+    if (detail == null) return;
+    final fit = _fittingSlot(detail.slots)?.slotId;
+    if (fit != _slotId) {
+      setState(() {
+        _slotId = fit;
+        _newSlot = null;
+      });
+    }
+  }
+
+  /// "Vị trí mới…": asks for the position, reusing an empty one with the
+  /// same name (UX4-03).
+  Future<void> _askNewSlot(List<SlotView> slots) async {
+    final title = _outfitTitle(_outfitId) ?? '';
+    final picked = await showDialog<SlotChoice>(
+      context: context,
+      builder: (_) => AddSlotDialog(
+        existing: slots,
+        prompt: 'Chạm vị trí mới cho món này trong “$title”:',
+        confirmLabel: 'Dùng vị trí này',
+        allowEmpty: false,
+        suggestedCategoryId: _categoryId,
+      ),
+    );
+    if (!mounted) return;
+    setState(() {
+      // The dropdown already shows "Vị trí mới…"; rebuild it either way.
+      _slotFieldVersion++;
+      if (picked == null || picked.label.trim().isEmpty) return;
+      _slotPickedByUser = true;
+      _slotError = null;
+      final reuse = reusableEmptySlot(slots, picked.label.trim());
+      if (reuse != null) {
+        _slotId = reuse.slotId;
+        _newSlot = null;
+      } else {
+        _slotId = _newSlotValue;
+        _newSlot = picked;
+      }
+    });
   }
 
   @override
@@ -169,12 +253,12 @@ class _QuickAddScreenState extends ConsumerState<QuickAddScreen> {
   Future<void> _save() async {
     if (_saving) return;
     final urlText = _url.text.trim();
-    final price = parseVnd(_price.text);
+    final typedPrice = parseVnd(_price.text);
     setState(() {
       _urlError = urlText.isNotEmpty && !isValidHttpUrl(urlText)
           ? 'Link phải bắt đầu bằng http:// hoặc https://'
           : null;
-      _priceError = price == -1 ? priceErrorText : null;
+      _priceError = typedPrice == -1 ? priceErrorText : null;
       _slotError = _needsSlot ? 'Chọn vị trí để gắn món vào bộ đồ' : null;
     });
     if (_urlError != null || _priceError != null || _slotError != null) {
@@ -186,25 +270,39 @@ class _QuickAddScreenState extends ConsumerState<QuickAddScreen> {
       );
       return;
     }
+    // UX4-02: what the share already told us is used when the field is
+    // left empty — saving right away gave "s.shopee.vn – 07/12", no price.
+    final price = typedPrice ?? _sharedPrice;
+    final title = _effectiveName ?? '';
     setState(() => _saving = true);
     final messenger = ScaffoldMessenger.of(context);
     final router = GoRouter.of(context);
     final service = ref.read(quickAddServiceProvider);
     final attachedTo = _slotId == null ? null : _outfitTitle(_outfitId);
     final outfitId = _outfitId;
-    final result = await guarded(
-      context,
-      () => service.save(
+    final newSlot = _slotId == _newSlotValue ? _newSlot : null;
+    final result = await guarded(context, () async {
+      var slotId = _slotId;
+      if (newSlot != null && outfitId != null) {
+        slotId = await ref
+            .read(outfitRepositoryProvider)
+            .addSlot(
+              outfitId,
+              label: newSlot.label,
+              categoryId: newSlot.categoryId,
+            );
+      }
+      return service.save(
         draftId: _draftId,
         url: urlText,
-        title: _title.text,
+        title: title,
         imagePath: _imagePath,
         referencePriceVnd: price,
-        categoryId: _categoryId ?? _slotCategory(),
+        categoryId: _categoryId ?? newSlot?.categoryId ?? _slotCategory(),
         outfitId: _outfitId,
-        slotId: _slotId,
-      ),
-    );
+        slotId: slotId,
+      );
+    });
     if (!mounted) return;
     if (result == null) {
       setState(() => _saving = false);
@@ -261,6 +359,8 @@ class _QuickAddScreenState extends ConsumerState<QuickAddScreen> {
 
   static String _slotPlaceholder(bool noSlots) =>
       noSlots ? 'Chưa có vị trí (chỉ lưu vào thư viện)' : 'Chọn vị trí…';
+
+  static const _newSlotLabel = 'Vị trí mới…';
 
   static String _slotLabel(SlotView s) =>
       s.hasProduct ? '${s.label} (sẽ thay món hiện có)' : s.label;
@@ -402,7 +502,11 @@ class _QuickAddScreenState extends ConsumerState<QuickAddScreen> {
                     enabled: !_saving,
                     decoration: InputDecoration(
                       labelText: 'Tên (không bắt buộc)',
-                      helperText: 'Để trống thì app đặt: $hint',
+                      // UX4-02: the suggestion is what an empty field saves.
+                      helperText: _title.text.trim().isNotEmpty
+                          ? null
+                          : 'Để trống thì app đặt: ${slugName ?? hint}',
+                      helperMaxLines: 2,
                     ),
                   ),
                   if (slugName != null &&
@@ -430,7 +534,12 @@ class _QuickAddScreenState extends ConsumerState<QuickAddScreen> {
                     decoration: InputDecoration(
                       // Same words as the product form (UX3-18).
                       labelText: 'Giá tham khảo (đ)',
-                      helperText: 'Không bắt buộc',
+                      helperText:
+                          _sharedPrice != null && _price.text.trim().isEmpty
+                          ? 'Để trống thì dùng giá trong tin chia sẻ: '
+                                '${formatVnd(_sharedPrice)}'
+                          : 'Không bắt buộc',
+                      helperMaxLines: 2,
                       errorText: _priceError,
                       errorMaxLines: 2,
                     ),
@@ -471,7 +580,10 @@ class _QuickAddScreenState extends ConsumerState<QuickAddScreen> {
                     ],
                     onChanged: _saving
                         ? null
-                        : (v) => setState(() => _categoryId = v),
+                        : (v) {
+                            setState(() => _categoryId = v);
+                            _reguessSlot();
+                          },
                   ),
                   const SizedBox(height: Space.m),
                   Wrap(
@@ -542,8 +654,12 @@ class _QuickAddScreenState extends ConsumerState<QuickAddScreen> {
                   if (_outfitId != null) ...[
                     const SizedBox(height: Space.m),
                     DropdownButtonFormField<String?>(
-                      key: ValueKey('slot-$_outfitId-$_slotId'),
-                      initialValue: slots.any((s) => s.slotId == _slotId)
+                      key: ValueKey(
+                        'slot-$_outfitId-$_slotId-${_newSlot?.label}-$_slotFieldVersion',
+                      ),
+                      initialValue:
+                          _slotId == _newSlotValue ||
+                              slots.any((s) => s.slotId == _slotId)
                           ? _slotId
                           : null,
                       isExpanded: true,
@@ -553,13 +669,18 @@ class _QuickAddScreenState extends ConsumerState<QuickAddScreen> {
                       selectedItemBuilder: (_) => [
                         _selected(_slotPlaceholder(slots.isEmpty)),
                         for (final s in slots) _selected(_slotLabel(s)),
+                        _selected(
+                          _newSlot == null
+                              ? _newSlotLabel
+                              : 'Vị trí mới: ${_newSlot!.label.trim()}',
+                        ),
                       ],
                       decoration: InputDecoration(
                         labelText: 'Vị trí trong bộ đồ',
                         errorText: _slotError,
-                        helperText: slots.isEmpty
+                        helperText: slots.isEmpty && _newSlot == null
                             ? 'Bộ đồ chưa có vị trí: món sẽ chỉ lưu vào thư '
-                                  'viện. Thêm vị trí ở màn chi tiết bộ đồ.'
+                                  'viện. Chọn "$_newSlotLabel" để thêm.'
                             : null,
                         helperMaxLines: 3,
                         errorMaxLines: 2,
@@ -578,13 +699,26 @@ class _QuickAddScreenState extends ConsumerState<QuickAddScreen> {
                               overflow: TextOverflow.ellipsis,
                             ),
                           ),
+                        // UX4-03: a fitting position may not exist yet.
+                        const DropdownMenuItem(
+                          value: _newSlotValue,
+                          child: Text(_newSlotLabel),
+                        ),
                       ],
                       onChanged: _saving
                           ? null
-                          : (v) => setState(() {
-                              _slotId = v;
-                              _slotError = null;
-                            }),
+                          : (v) {
+                              if (v == _newSlotValue) {
+                                _askNewSlot(slots);
+                                return;
+                              }
+                              setState(() {
+                                _slotId = v;
+                                _newSlot = null;
+                                _slotPickedByUser = true;
+                                _slotError = null;
+                              });
+                            },
                     ),
                   ],
                 ],

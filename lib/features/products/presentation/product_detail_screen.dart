@@ -72,8 +72,9 @@ Future<void> _attachToOutfit(
   BuildContext context,
   WidgetRef ref,
   String productId,
-  Set<String> usedIn,
-) async {
+  Set<String> usedIn, {
+  String? categoryId,
+}) async {
   final outfits = await ref.read(outfitListProvider.future);
   if (!context.mounted) return;
   if (outfits.isEmpty) {
@@ -104,9 +105,14 @@ Future<void> _attachToOutfit(
                   ),
                 ),
                 if (usedIn.contains(o.outfit.id))
-                  const Padding(
-                    padding: EdgeInsets.only(left: Space.s),
-                    child: Text('đã gắn'),
+                  Padding(
+                    padding: const EdgeInsets.only(left: Space.s),
+                    child: Text(
+                      'đã gắn',
+                      style: TextStyle(
+                        color: Theme.of(ctx).colorScheme.onSurfaceVariant,
+                      ),
+                    ),
                   ),
               ],
             ),
@@ -117,6 +123,34 @@ Future<void> _attachToOutfit(
   if (outfitId == null || !context.mounted) return;
   final detail = await ref.read(outfitDetailProvider(outfitId).future);
   if (detail == null || !context.mounted) return;
+  // UX4-01: the same item twice in one outfit is almost always a slip.
+  final already = [
+    for (final s in detail.slots)
+      if (s.productId == productId) s.label,
+  ];
+  if (already.isNotEmpty) {
+    final again = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('Món này đã có trong “${detail.outfit.title}”'),
+        content: Text(
+          'Đang ở vị trí “${already.first}”. Gắn thêm thì một món sẽ nằm '
+          'ở hai vị trí của cùng bộ đồ.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Vẫn gắn thêm'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Thôi'),
+          ),
+        ],
+      ),
+    );
+    if (again != true || !context.mounted) return;
+  }
   final picked = await showDialog<SlotChoice>(
     context: context,
     builder: (_) => AddSlotDialog(
@@ -124,15 +158,58 @@ Future<void> _attachToOutfit(
       prompt: 'Chạm vị trí để gắn món vào “${detail.outfit.title}”:',
       confirmLabel: 'Gắn vào đây',
       allowEmpty: false,
+      suggestedCategoryId: categoryId,
     ),
   );
   if (picked == null || !context.mounted) return;
   final label = picked.label.trim();
   final repo = ref.read(outfitRepositoryProvider);
   final reuse = reusableEmptySlot(detail.slots, label);
+  // UX4-01: a position that already holds something is never doubled
+  // silently: replace it, or add a second one on purpose.
+  final filled = reuse == null ? filledSlotNamed(detail.slots, label) : null;
+  var replace = false;
+  if (filled != null) {
+    if (filled.productId == productId) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(content: Text('Món này đã ở vị trí “${filled.label}”.')),
+        );
+      return;
+    }
+    final choice = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('Vị trí “${filled.label}” đã có món'),
+        content: Text(
+          'Đang là “${filled.productTitle ?? 'một món khác'}”. '
+          'Thay bằng món này, hay thêm một vị trí “${filled.label}” nữa?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Hủy'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text('Thêm vị trí ${filled.label} nữa'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Thay món'),
+          ),
+        ],
+      ),
+    );
+    if (choice == null || !context.mounted) return;
+    replace = choice;
+  }
   final ok = await guarded(context, () async {
     if (reuse != null) {
       await repo.setSlotProduct(reuse.slotId, productId);
+    } else if (replace) {
+      await repo.setSlotProduct(filled!.slotId, productId);
     } else {
       await repo.addSlot(
         outfitId,
@@ -508,7 +585,7 @@ class ProductDetailScreen extends ConsumerWidget {
             child: TextButton.icon(
               onPressed: () => _attachToOutfit(context, ref, productId, {
                 for (final o in usedIn) o.id,
-              }),
+              }, categoryId: p.categoryId),
               icon: const Icon(Icons.playlist_add),
               label: const Text('Gắn vào bộ đồ'),
             ),

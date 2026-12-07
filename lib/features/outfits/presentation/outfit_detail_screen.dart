@@ -203,7 +203,12 @@ class AddSlotDialog extends ConsumerStatefulWidget {
     this.prompt = 'Chạm một vị trí để chọn món đồ ngay:',
     this.confirmLabel = 'Chọn món đồ',
     this.allowEmpty = true,
+    this.suggestedCategoryId,
   });
+
+  /// Category of the item being placed: its chip is shown first and marked
+  /// (UX4-01).
+  final String? suggestedCategoryId;
 
   /// Positions the outfit already has, marked on the chips (UX2-02).
   final List<SlotView> existing;
@@ -246,6 +251,11 @@ class _AddSlotDialogState extends ConsumerState<AddSlotDialog> {
   @override
   Widget build(BuildContext context) {
     final categories = ref.watch(categoriesProvider).valueOrNull ?? const [];
+    // The item's own category goes first (UX4-01).
+    final ordered = [
+      ...categories.where((c) => c.id == widget.suggestedCategoryId),
+      ...categories.where((c) => c.id != widget.suggestedCategoryId),
+    ];
     return AlertDialog(
       title: const Text('Món đồ ở vị trí nào?'),
       scrollable: true,
@@ -258,16 +268,23 @@ class _AddSlotDialogState extends ConsumerState<AddSlotDialog> {
           Wrap(
             spacing: Space.s,
             children: [
-              for (final c in categories)
+              for (final c in ordered)
                 ActionChip(
-                  avatar: _hint(c.name) == null
+                  // UX4-01: a filled position is a dot, not a check mark —
+                  // a check read as "already selected".
+                  avatar: c.id == widget.suggestedCategoryId
+                      ? const Icon(Icons.auto_awesome, size: 18)
+                      : _hint(c.name) == null
                       ? null
                       : Icon(
                           _hint(c.name) == 'đang trống'
                               ? Icons.radio_button_unchecked
-                              : Icons.check,
-                          size: 18,
+                              : Icons.lens,
+                          size: 14,
                         ),
+                  backgroundColor: c.id == widget.suggestedCategoryId
+                      ? Theme.of(context).colorScheme.secondaryContainer
+                      : null,
                   label: Text(
                     _hint(c.name) == null
                         ? c.name
