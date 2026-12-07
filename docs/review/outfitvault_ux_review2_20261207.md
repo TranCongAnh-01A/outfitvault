@@ -82,3 +82,30 @@
 - **Bàn phím che ô Ghi chú / Giá đã mua ở cuối form:** bàn phím emulator tự chuyển sang thanh nhỏ/nổi khi điều khiển qua adb; chỉ xác nhận được bàn phím gắn đáy ở Thêm nhanh. Cần thử máy thật.
 - Gõ tiếng Việt có dấu; Google Drive trong hộp chọn file; "Chia sẻ file sao lưu"; "Tạo bản sao" món; "Dọn bộ nhớ đệm ảnh"; "Đổi ảnh"; form Sửa với hộp bỏ nội dung; lần cài đầu tiên.
 - Ảnh thật chụp từ điện thoại (dữ liệu mẫu là hình vẽ) và đo hiệu năng.
+
+## 5. Bổ sung: thử dữ liệu thật (áo thun NASA, link Shopee dài) và thêm chức năng chỉnh ảnh
+
+> Người dùng yêu cầu trực tiếp trong phiên này, sau báo cáo ở trên.
+
+### 5.1. Thử dữ liệu thật (bản release)
+
+**Không lỗi:** link dài có `%`, `&` nhận qua chia sẻ và lưu được; gắn vào vị trí; tổng tiền đúng; "Sao chép", "Mở link mua" (chuyển sang trình duyệt); tìm "meo con", "nasa ao thun"; dùng ảnh làm ảnh món và ảnh bộ đồ; link làm "nguồn cảm hứng"; sao lưu rồi khôi phục giữ đủ dữ liệu mới (11 bộ đồ · 25 món · 34 ảnh).
+
+**Thấy thêm:**
+
+| Mã | Mô tả | Mức | Gợi ý | Ảnh |
+|---|---|---|---|---|
+| UX2-22 | Tên gợi ý từ link bị **cắt giữa chữ** ("…mèo con đang ch") và hạ chữ hoa ("NASA" thành "Nasa"). | Nhỏ | Cắt ở ranh giới từ (`nameFromUrlSlug`, giới hạn 60); giữ chữ hoa của link. | – |
+| (UX2-03) | Ảnh sản phẩm có chữ/logo sát mép bị cắt ở cả form, chi tiết bộ đồ và **chi tiết món**. | – | Đã sửa ở mục 5.2. | [trước](./screens_ux2/nasa_before_crop.jpg) |
+| (UX2-01) | Tái hiện lần nữa: sau khi thêm dữ liệu, màn Sao lưu vẫn đếm số cũ. | – | Chưa sửa. | – |
+
+### 5.2. Chức năng "Chỉnh ảnh" (đã làm trên nhánh này)
+
+- Sau khi chọn ảnh từ máy (Thêm bộ đồ, Đổi ảnh bộ đồ, Thêm/Sửa món đồ, Thêm nhanh) hiện màn **Chỉnh ảnh**: kéo đổi vị trí; thanh trượt hoặc hai ngón để phóng to/thu nhỏ; "Vừa khung", "Lấp đầy khung", "Dùng ảnh này", "Giữ nguyên ảnh gốc"; Back = không chọn ảnh.
+- Khung bộ đồ 3:4, khung món đồ vuông. Phần trống nền trắng.
+- Màn chi tiết bộ đồ và chi tiết món hiện **trọn ảnh** (sửa UX2-03). Ảnh thu nhỏ vuông trong danh sách vẫn cắt giữa.
+- Ảnh: [bộ đồ: vừa khung → phóng to → đã lưu](./screens_ux2/crop_outfit_adjust.jpg), [món đồ: thu nhỏ và dời ảnh](./screens_ux2/crop_product_shrink.jpg).
+
+**Đã kiểm:** `flutter analyze` sạch, 290 test qua (thêm 7); thử tay bằng bản debug cài riêng (đã gỡ): ảnh NASA, ảnh rất nhỏ 120x80, cỡ chữ 160%, xoay ngang.
+
+**Giới hạn / chưa kiểm:** chụm hai ngón (adb không giả lập được); ảnh lớn 12 MP trở lên chưa đo thời gian xử lý trên máy thật; ảnh chụp xoay (EXIF) chưa thử trên máy; chỉ chỉnh lúc chọn ảnh (ảnh đã lưu muốn chỉnh phải "Đổi ảnh"); ảnh đã chỉnh được lưu dạng JPEG (PNG trong suốt sẽ có nền trắng). Bản release trên emulator **chưa** có chức năng này.
