@@ -80,4 +80,4 @@
 - Thẻ nhắc sao lưu trên Home (không hiện trong lần thử).
 - Tạo bản sao ở chế độ cỡ chữ lớn; xoay máy (không thử lại vòng này).
 
-XONG: commit <hash> | 13 vấn đề mới (0 nghiêm trọng) | Kiểm lại vòng 3: 17/18 đạt | Còn: UX3-11 chờ quyết, UX3-12 chưa thấy thông báo cuối, UX4-12 cần máy thật
+XONG: commit d409583 | 13 vấn đề mới (0 nghiêm trọng) | Kiểm lại vòng 3: 17/18 đạt | Còn: UX3-11 chờ quyết, UX3-12 chưa thấy thông báo cuối, UX4-12 cần máy thật
