@@ -19,9 +19,12 @@ final backupServiceProvider = Provider<BackupService>(
   ),
 );
 
-/// Numbers and status for the Backup screen. Invalidate after an export.
-final backupOverviewProvider = FutureProvider.autoDispose<BackupOverview>(
-  (ref) => ref.watch(backupServiceProvider).loadOverview(),
+/// Numbers and status for the Backup screen and the Home reminder. Follows
+/// every database write (UX2-01: Home keeps it alive, so a one-shot future
+/// went stale); still invalidate after an export, since the export marker
+/// is a file and writing it does not touch the database.
+final backupOverviewProvider = StreamProvider.autoDispose<BackupOverview>(
+  (ref) => ref.watch(backupServiceProvider).watchOverview(),
 );
 
 /// The restore side. Bootstrap overrides it with a [RestoreService] built on

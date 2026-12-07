@@ -276,10 +276,14 @@ ORDER BY s.position''',
 
   // ---- slots -------------------------------------------------------------
 
+  /// Adds a slot at the end; with [productId] the product is attached in
+  /// the same transaction (UX2-02: a slot is only created once the user has
+  /// picked what goes in it).
   Future<String> addSlot(
     String outfitId, {
     required String label,
     String? categoryId,
+    String? productId,
   }) async {
     final id = _newId();
     await db.transaction(() async {
@@ -302,6 +306,18 @@ ORDER BY s.position''',
               position: Value(last.read<int>('m') + 1),
             ),
           );
+      if (productId != null) {
+        await db
+            .into(db.slotOptions)
+            .insert(
+              SlotOptionsCompanion.insert(
+                id: _newId(),
+                slotId: id,
+                productId: productId,
+                isPrimary: const Value(true),
+              ),
+            );
+      }
     });
     return id;
   }

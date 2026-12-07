@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:archive/archive_io.dart';
 import 'package:crypto/crypto.dart';
+import 'package:drift/drift.dart' show UpdateKind;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:outfitvault/core/database/media_dao.dart';
 import 'package:outfitvault/core/platform/document_bridge.dart';
@@ -415,6 +416,28 @@ void main() {
       o = await service.loadOverview();
       expect(o.status.state, BackupState.changedSinceBackup);
     });
+
+    test(
+      'watchOverview follows writes after an export (UX2-01: no stale counts)',
+      () async {
+        await service.exportWithPicker();
+        final it = StreamIterator(service.watchOverview());
+        addTearDown(it.cancel);
+        expect(await it.moveNext().timeout(const Duration(seconds: 5)), isTrue);
+        expect(it.current.outfits, 1);
+        expect(it.current.status.state, BackupState.upToDate);
+
+        // A repository-style write (drift API) deletes the outfit.
+        await ds.db.customUpdate(
+          'DELETE FROM outfits',
+          updates: {ds.db.outfits},
+          updateKind: UpdateKind.delete,
+        );
+        expect(await it.moveNext().timeout(const Duration(seconds: 5)), isTrue);
+        expect(it.current.outfits, 0);
+        expect(it.current.status.state, BackupState.changedSinceBackup);
+      },
+    );
 
     test('a corrupt marker reads as never backed up', () async {
       File(ds.paths.exportMarkerFile(ds.datasetId)).writeAsStringSync('{bad');
