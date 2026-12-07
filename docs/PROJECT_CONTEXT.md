@@ -2,7 +2,7 @@
 
 > ⚠️ File nằm trong danh sách file tên cố định (WORKING_RULES 1.3) — **luôn ghi đè/cập nhật trực tiếp**, không đính kèm ngày tháng.
 
-**Cập nhật lần cuối:** 2026-12-07 18:00
+**Cập nhật lần cuối:** 2026-12-07 20:00
 
 ---
 
@@ -19,7 +19,7 @@
   - Đổi điện thoại vẫn khôi phục được từ file sao lưu trên Drive.
 - **Đối tượng người dùng:** Chủ dự án. Sau một tuần dùng thật, chia APK cho nhóm nhỏ bạn bè (dưới 10 người, không phải lập trình viên). Mỗi máy là một bộ dữ liệu riêng, không chia sẻ hay đồng bộ giữa người dùng.
 - **Phân phối:** APK Android ký release, phát thủ công (GitHub Releases riêng tư hoặc link Drive) kèm SHA-256 và ghi chú thay đổi. Không cần Play Store.
-- **Trạng thái hiện tại:** Trên `main` (2026-12-07): đủ các phiên 0, A, B, C, D, E và hai vòng kiểm thử UX. Vòng 1: 18 vấn đề, đã sửa hết ([báo cáo](./review/outfitvault_ux_review_20261207.md), [kết quả sửa](./review/outfitvault_ux_fix_20261207.md)). Vòng 2 trên bản release với dữ liệu mẫu ([báo cáo](./review/outfitvault_ux_review2_20261207.md)): 18/18 mục cũ đạt, 21 vấn đề mới (3 nghiêm trọng); UX2-03 đã sửa, 20 vấn đề còn lại đang được một phiên Opus sửa. **Quyết định của người dùng (2026-12-07):** thêm màn **Chỉnh ảnh** (kéo, phóng to/thu nhỏ trong khung 3:4 cho bộ đồ, vuông cho món) khi nhập ảnh từ máy, dù spec để cắt ảnh ngoài MVP; không thêm package. Màn chi tiết hiện trọn ảnh. APK release ký thật đã cài trên emulator, có dữ liệu mẫu (script `tool/sample_data/make_sample_zip_test.dart`). 291 test pass. Tiếp theo: gộp bản sửa UX vòng 2, build lại APK; người dùng thử máy thật theo checklist trong [review MVP](./review/outfitvault_mvp_review_20261207.md) (Drive trong picker T21/T53, T15, chia sẻ từ Chrome/Shopee, chụm hai ngón khi chỉnh ảnh, ảnh lớn/xoay EXIF, bàn phím che form); đo UX-01..05; rồi bắt đầu tuần dùng thật. T28 (migration thật) chờ schema v2.
+- **Trạng thái hiện tại:** Trên `main` (2026-12-07): đủ các phiên 0, A, B, C, D, E và hai vòng kiểm thử UX. Vòng 1: 18 vấn đề, đã sửa hết ([báo cáo](./review/outfitvault_ux_review_20261207.md), [kết quả sửa](./review/outfitvault_ux_fix_20261207.md)). Vòng 2 trên bản release với dữ liệu mẫu ([báo cáo](./review/outfitvault_ux_review2_20261207.md)): 18/18 mục cũ đạt, 21 vấn đề mới (3 nghiêm trọng); đã sửa hết ([kết quả sửa vòng 2](./review/outfitvault_ux_fix2_20261207.md)): số liệu màn Sao lưu luôn theo dữ liệu hiện tại, không tạo vị trí rỗng, Thêm nhanh không âm thầm bỏ gắn bộ đồ và cảnh báo link trùng, tổng "Đã đặt", tiếng Việt cho chuỗi Material (`flutter_localizations`), khoá màn hình dọc, ô giá tự chèn dấu chấm. **Quyết định của người dùng (2026-12-07):** thêm màn **Chỉnh ảnh** (kéo, phóng to/thu nhỏ trong khung 3:4 cho bộ đồ, vuông cho món) khi nhập ảnh từ máy, dù spec để cắt ảnh ngoài MVP; không thêm package. Màn chi tiết hiện trọn ảnh. APK release ký thật đã cài trên emulator, có dữ liệu mẫu (script `tool/sample_data/make_sample_zip_test.dart`). 316 test pass. Tiếp theo: build lại APK release; người dùng thử máy thật theo checklist trong [review MVP](./review/outfitvault_mvp_review_20261207.md) (Drive trong picker T21/T53, T15, chia sẻ từ Chrome/Shopee, chụm hai ngón khi chỉnh ảnh, ảnh lớn/xoay EXIF, bàn phím che form); đo UX-01..05; rồi bắt đầu tuần dùng thật. T28 (migration thật) chờ schema v2.
 
 ### 1.1. Thuật ngữ
 | Thuật ngữ | Nghĩa |
