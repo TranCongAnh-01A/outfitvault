@@ -18,8 +18,9 @@ import 'recovery_error_app.dart';
 import 'providers.dart';
 import 'theme/theme_controller.dart';
 
-const restoredNotice =
-    'Đã khôi phục dữ liệu. Bản sao lưu mới nhất chưa được tạo trên máy này.';
+/// Shown once after a restore (UX3-12: the old wording about "the latest
+/// backup not made on this phone" puzzled people right after restoring).
+const restoredNotice = 'Đã khôi phục xong.';
 
 /// Owns the services of the active dataset and swaps them when a restore
 /// changes the dataset. Sits **outside** every `ProviderScope`: a switch

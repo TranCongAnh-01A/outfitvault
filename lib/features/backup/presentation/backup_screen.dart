@@ -22,6 +22,9 @@ class BackupScreen extends ConsumerStatefulWidget {
 class _BackupScreenState extends ConsumerState<BackupScreen> {
   bool _busy = false;
   bool _writing = false;
+
+  /// Reading a file picked for restore (UX3-12: not "preparing a backup").
+  bool _reading = false;
   String? _message;
   bool _messageIsError = false;
 
@@ -88,6 +91,7 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
     final service = ref.read(restoreServiceProvider);
     setState(() {
       _busy = true;
+      _reading = true;
       _message = null;
     });
     try {
@@ -105,7 +109,12 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
     } on Object {
       if (mounted) _show(RestoreFailure.unknown.message, error: true);
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _reading = false;
+        });
+      }
     }
   }
 
@@ -143,6 +152,8 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
             Text(
               _writing
                   ? 'Đang tạo và ghi file sao lưu…'
+                  : _reading
+                  ? 'Đang kiểm tra file sao lưu…'
                   : 'Đang chuẩn bị file sao lưu…',
               style: theme.textTheme.bodySmall,
             ),

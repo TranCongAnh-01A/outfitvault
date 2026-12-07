@@ -12,8 +12,9 @@ class SearchResults {
   final List<OutfitListItem> outfits;
   final List<ProductListItem> products;
 
-  /// Outfit id -> names of its items that matched, for outfits found only
-  /// through an item (UX2-14: say why it is listed).
+  /// Outfit id -> name of the item that matched the query best, for outfits
+  /// found only through an item (UX2-14: say why it is listed; UX3-07: the
+  /// item matching the most words, so "sneaker trang" names the sneaker).
   final Map<String, String> outfitMatchedBy;
   bool get isEmpty => outfits.isEmpty && products.isEmpty;
 }
@@ -95,10 +96,8 @@ FROM outfits o ORDER BY o.created_at DESC''',
           ),
         );
         if (!matchesSearch(own, tokens)) {
-          final hits = items
-              .where((t) => tokens.any((k) => matchesSearch(t, [k])))
-              .toSet();
-          if (hits.isNotEmpty) matchedBy[o.id] = hits.join(', ');
+          final best = bestMatchingItem(items, tokens);
+          if (best != null) matchedBy[o.id] = best;
         }
       }
     }
@@ -136,4 +135,19 @@ FROM outfits o ORDER BY o.created_at DESC''',
       outfitMatchedBy: matchedBy,
     );
   }
+}
+
+/// The item matching the most query words (first one on a tie), or null when
+/// none matches any word.
+String? bestMatchingItem(List<String> items, List<String> tokens) {
+  String? best;
+  var bestScore = 0;
+  for (final item in items) {
+    final score = tokens.where((k) => matchesSearch(item, [k])).length;
+    if (score > bestScore) {
+      best = item;
+      bestScore = score;
+    }
+  }
+  return best;
 }

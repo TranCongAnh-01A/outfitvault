@@ -168,4 +168,47 @@ void main() {
     },
     shareBridge: _FakeShare(null),
   );
+
+  appTest(
+    'UX3-10: chữ Shopee cho gợi ý tên sạch, gợi ý giá và lưu được danh mục',
+    (tester, f) async {
+      await settleReal(tester);
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(Scaffold).first),
+      );
+      final bridge = container.read(shareBridgeProvider) as _FakeShare;
+      await bridge.warm(
+        const SharePayload(
+          draftId: 'draft-shopee',
+          text:
+              'Xem Áo thun NASA form rộng với giá ₫129.000. Mua ngay trên '
+              'Shopee! https://s.shopee.vn/abc',
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Dùng tên: Áo thun NASA form rộng'), findsOneWidget);
+      await tester.tap(find.text('Dùng giá: 129.000đ'));
+      await tester.pump();
+      expect(find.text('129.000'), findsOneWidget);
+
+      await tester.ensureVisible(find.text('Chưa chọn'));
+      await tester.tap(find.text('Chưa chọn'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Áo').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(FilledButton, 'Lưu'));
+      await settleReal(tester);
+      final row = await tester.runAsync(
+        () => f.services.db
+            .customSelect(
+              'SELECT reference_price_vnd AS p, category_id AS c '
+              'FROM products',
+            )
+            .getSingle(),
+      );
+      expect(row!.read<int>('p'), 129000);
+      expect(row.read<String?>('c'), isNotNull);
+    },
+    shareBridge: _FakeShare(null),
+  );
 }

@@ -153,5 +153,39 @@ void main() {
       expect(r.outfitMatchedBy[o], 'Áo sơ mi trắng');
       expect((await search.search('van phong')).outfitMatchedBy, isEmpty);
     });
+
+    test('UX3-07: "Có món" nêu món khớp nhiều từ nhất', () async {
+      final o = await f.outfits.create(
+        title: 'Basic trắng đen',
+        imagePath: f.newImage(),
+      );
+      final tee = await f.products.create(
+        title: 'Áo thun trắng cổ tròn',
+        url: 'https://a.vn/t',
+      );
+      final shoes = await f.products.create(
+        title: 'Giày sneaker trắng',
+        url: 'https://a.vn/g',
+      );
+      final s1 = await f.outfits.addSlot(o, label: 'Áo');
+      await f.outfits.setSlotProduct(s1, tee);
+      final s2 = await f.outfits.addSlot(o, label: 'Giày');
+      await f.outfits.setSlotProduct(s2, shoes);
+      // Title "Basic trắng đen" holds "trang" but not "sneaker".
+      final r = await search.search('sneaker trang');
+      expect(r.outfitMatchedBy[o], 'Giày sneaker trắng');
+    });
+
+    test('bestMatchingItem chọn món khớp nhiều từ, hoà thì món đầu', () {
+      expect(
+        bestMatchingItem(['Áo trắng', 'Giày trắng da'], ['trang', 'da']),
+        'Giày trắng da',
+      );
+      expect(
+        bestMatchingItem(['Áo trắng', 'Giày trắng'], ['trang']),
+        'Áo trắng',
+      );
+      expect(bestMatchingItem(['Áo'], ['quan']), isNull);
+    });
   });
 }

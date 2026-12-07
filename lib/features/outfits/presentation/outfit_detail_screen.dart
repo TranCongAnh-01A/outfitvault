@@ -97,7 +97,10 @@ class OutfitDetailScreen extends ConsumerWidget {
                 ),
               ),
             ),
-          _MetricsBlock(metrics: OutfitMetrics.fromSlots(detail.slots)),
+          _MetricsBlock(
+            metrics: OutfitMetrics.fromSlots(detail.slots),
+            hasSlots: detail.slots.isNotEmpty,
+          ),
           if (outfit.notes != null || outfit.sourceUrl != null)
             Padding(
               padding: const EdgeInsets.all(Space.l),
@@ -194,10 +197,24 @@ class OutfitDetailScreen extends ConsumerWidget {
 typedef SlotChoice = ({String label, String? categoryId, bool emptyOnly});
 
 class AddSlotDialog extends ConsumerStatefulWidget {
-  const AddSlotDialog({super.key, this.existing = const []});
+  const AddSlotDialog({
+    super.key,
+    this.existing = const [],
+    this.prompt = 'Chạm một vị trí để chọn món đồ ngay:',
+    this.confirmLabel = 'Chọn món đồ',
+    this.allowEmpty = true,
+  });
 
   /// Positions the outfit already has, marked on the chips (UX2-02).
   final List<SlotView> existing;
+
+  /// Line above the chips and the main button; the product detail screen
+  /// uses this dialog to attach a product it already has (UX3-08).
+  final String prompt;
+  final String confirmLabel;
+
+  /// Shows "Chỉ tạo vị trí trống".
+  final bool allowEmpty;
 
   @override
   ConsumerState<AddSlotDialog> createState() => _AddSlotDialogState();
@@ -236,7 +253,7 @@ class _AddSlotDialogState extends ConsumerState<AddSlotDialog> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text('Chạm một vị trí để chọn món đồ ngay:'),
+          Text(widget.prompt),
           const SizedBox(height: Space.s),
           Wrap(
             spacing: Space.s,
@@ -269,26 +286,28 @@ class _AddSlotDialogState extends ConsumerState<AddSlotDialog> {
             controller: _controller,
             textCapitalization: TextCapitalization.sentences,
             onChanged: (_) => setState(() {}),
-            decoration: const InputDecoration(
+            decoration: InputDecoration(
               labelText: 'Hoặc gõ tên vị trí khác',
               hintText: 'Ví dụ: Áo ngoài, Túi',
-              helperText: 'Gõ tên rồi bấm Chọn món đồ.',
+              helperText: 'Gõ tên rồi bấm ${widget.confirmLabel}.',
             ),
           ),
-          const SizedBox(height: Space.s),
-          // A separate, explicit choice: Back in the picker never leaves an
-          // empty row behind (UX2-02).
-          TextButton.icon(
-            onPressed: !_named
-                ? null
-                : () => Navigator.pop(context, (
-                    label: _controller.text,
-                    categoryId: null,
-                    emptyOnly: true,
-                  )),
-            icon: const Icon(Icons.add_box_outlined, size: 18),
-            label: const Text('Chỉ tạo vị trí trống'),
-          ),
+          if (widget.allowEmpty) ...[
+            const SizedBox(height: Space.s),
+            // A separate, explicit choice: Back in the picker never leaves an
+            // empty row behind (UX2-02).
+            TextButton.icon(
+              onPressed: !_named
+                  ? null
+                  : () => Navigator.pop(context, (
+                      label: _controller.text,
+                      categoryId: null,
+                      emptyOnly: true,
+                    )),
+              icon: const Icon(Icons.add_box_outlined, size: 18),
+              label: const Text('Chỉ tạo vị trí trống'),
+            ),
+          ],
         ],
       ),
       actions: [
@@ -304,7 +323,7 @@ class _AddSlotDialogState extends ConsumerState<AddSlotDialog> {
                   categoryId: null,
                   emptyOnly: false,
                 )),
-          child: const Text('Chọn món đồ'),
+          child: Text(widget.confirmLabel),
         ),
       ],
     );
@@ -332,9 +351,12 @@ Future<void> pickProductForSlot(
 }
 
 class _MetricsBlock extends StatelessWidget {
-  const _MetricsBlock({required this.metrics});
+  const _MetricsBlock({required this.metrics, required this.hasSlots});
 
   final OutfitMetrics metrics;
+
+  /// A new outfit has no items yet: say that plainly (UX3-18).
+  final bool hasSlots;
 
   @override
   Widget build(BuildContext context) {
@@ -356,7 +378,9 @@ class _MetricsBlock extends StatelessWidget {
           const SizedBox(height: Space.xs),
           if (!m.hasRequired)
             Text(
-              'Chưa thiết lập món bắt buộc',
+              hasSlots
+                  ? 'Chưa có món bắt buộc'
+                  : 'Chưa có món nào. Bấm Thêm món đồ ở dưới.',
               style: theme.textTheme.bodySmall?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
               ),

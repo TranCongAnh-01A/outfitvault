@@ -35,6 +35,9 @@ class _OutfitEditScreenState extends ConsumerState<OutfitEditScreen> {
   /// imported when the user taps Lưu; leaving the screen drops it.
   String? _draftImage;
 
+  /// The picked original of [_draftImage], for "Chỉnh lại" (UX3-13).
+  String? _draftSource;
+
   bool get _dirty =>
       _loaded &&
       !_saving &&
@@ -87,9 +90,13 @@ class _OutfitEditScreenState extends ConsumerState<OutfitEditScreen> {
       () => ref.read(photoPickerProvider).pickImage(),
     );
     if (picked == null || !mounted) return;
+    await _adjust(picked);
+  }
+
+  Future<void> _adjust(String source) async {
     final path = await ref.read(imageAdjusterProvider)(
       context,
-      picked,
+      source,
       outfitImageAspect,
     );
     if (path == null || !mounted) {
@@ -97,7 +104,10 @@ class _OutfitEditScreenState extends ConsumerState<OutfitEditScreen> {
       return;
     }
     final previous = _draftImage;
-    setState(() => _draftImage = path);
+    setState(() {
+      _draftImage = path;
+      _draftSource = source;
+    });
     if (previous != path) discardFramedTemp(previous);
   }
 
@@ -138,10 +148,13 @@ class _OutfitEditScreenState extends ConsumerState<OutfitEditScreen> {
                                   ),
                           ),
                         ),
-                        TextButton.icon(
-                          onPressed: _saving ? null : _replaceImage,
-                          icon: const Icon(Icons.photo_outlined),
-                          label: const Text('Đổi ảnh'),
+                        Center(
+                          child: ImageActions(
+                            onChange: _saving ? null : _replaceImage,
+                            onAdjust: _saving || _draftSource == null
+                                ? null
+                                : () => _adjust(_draftSource!),
+                          ),
                         ),
                         if (_draftImage != null)
                           Text(

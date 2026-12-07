@@ -19,6 +19,10 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
   String _query = '';
   final _controller = TextEditingController();
 
+  /// Outfits shown before "Xem thêm" when items were found too (UX3-07).
+  static const _outfitPreview = 3;
+  bool _allOutfits = false;
+
   @override
   void dispose() {
     _controller.dispose();
@@ -35,7 +39,10 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
         title: TextField(
           controller: _controller,
           autofocus: true,
-          onChanged: (v) => setState(() => _query = v),
+          onChanged: (v) => setState(() {
+            _query = v;
+            _allOutfits = false;
+          }),
           decoration: InputDecoration(
             hintText: 'Tìm bộ đồ hoặc món đồ',
             border: InputBorder.none,
@@ -74,27 +81,64 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                     message: 'Thử một từ khóa ngắn hơn.',
                   );
                 }
+                // Many outfits would push the items off screen: show a few
+                // and let the user open the rest (UX3-07).
+                final collapse =
+                    !_allOutfits &&
+                    r.products.isNotEmpty &&
+                    r.outfits.length > _outfitPreview + 1;
+                final outfits = collapse
+                    ? r.outfits.take(_outfitPreview)
+                    : r.outfits;
                 return ListView(
                   children: [
-                    if (r.outfits.isNotEmpty) const _Header('Bộ đồ'),
-                    for (final o in r.outfits)
+                    if (r.outfits.isNotEmpty)
+                      _Header('Bộ đồ (${r.outfits.length})'),
+                    for (final o in outfits)
                       ListTile(
                         leading: _thumb(o.coverMediaId),
-                        title: Text(o.outfit.title),
+                        title: Text(
+                          o.outfit.title,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
                         subtitle: r.outfitMatchedBy[o.outfit.id] == null
                             ? null
                             : Text(
                                 'Có món: ${r.outfitMatchedBy[o.outfit.id]}',
-                                maxLines: 2,
+                                maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                               ),
                         onTap: () => context.push('/outfits/${o.outfit.id}'),
                       ),
-                    if (r.products.isNotEmpty) const _Header('Món đồ'),
+                    if (collapse)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: Space.s,
+                        ),
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          child: TextButton.icon(
+                            onPressed: () => setState(() => _allOutfits = true),
+                            icon: const Icon(Icons.expand_more),
+                            label: Text(
+                              'Xem thêm ${r.outfits.length - _outfitPreview} '
+                              'bộ đồ',
+                            ),
+                          ),
+                        ),
+                      ),
+                    if (r.products.isNotEmpty)
+                      _Header('Món đồ (${r.products.length})'),
                     for (final p in r.products)
                       ListTile(
                         leading: _thumb(p.mediaId),
-                        title: Text(p.product.title),
+                        // Two lines at most, like the lists (UX3-04).
+                        title: Text(
+                          p.product.title,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
                         subtitle: Text(
                           [
                             // UX2-14: status helps avoid buying twice.

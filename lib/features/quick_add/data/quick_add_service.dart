@@ -29,6 +29,7 @@ class QuickAddService {
     String? title,
     String? imagePath,
     int? referencePriceVnd,
+    String? categoryId,
     String? outfitId,
     String? slotId,
   }) {
@@ -40,6 +41,7 @@ class QuickAddService {
           title: title,
           imagePath: imagePath,
           referencePriceVnd: referencePriceVnd,
+          categoryId: categoryId,
           outfitId: outfitId,
           slotId: slotId,
         ).whenComplete(() {
@@ -54,6 +56,7 @@ class QuickAddService {
     String? title,
     String? imagePath,
     int? referencePriceVnd,
+    String? categoryId,
     String? outfitId,
     String? slotId,
   }) async {
@@ -68,6 +71,7 @@ class QuickAddService {
       imagePath: imagePath,
       url: url,
       referencePriceVnd: referencePriceVnd,
+      categoryId: categoryId,
       attachToSlotId: slotId,
     );
     await store.record(draftId, id);

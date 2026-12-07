@@ -23,6 +23,34 @@ Future<String?> showImageAdjust(
   ),
 );
 
+/// "Đổi ảnh" and, when the picked original is known, "Chỉnh lại" under a
+/// form's picture (UX3-13): a picture placed badly can be adjusted again
+/// without picking it from the gallery once more.
+class ImageActions extends StatelessWidget {
+  const ImageActions({super.key, required this.onChange, this.onAdjust});
+
+  final VoidCallback? onChange;
+  final VoidCallback? onAdjust;
+
+  @override
+  Widget build(BuildContext context) => Wrap(
+    spacing: Space.s,
+    children: [
+      TextButton.icon(
+        onPressed: onChange,
+        icon: const Icon(Icons.photo_library_outlined),
+        label: const Text('Đổi ảnh'),
+      ),
+      if (onAdjust != null)
+        TextButton.icon(
+          onPressed: onAdjust,
+          icon: const Icon(Icons.crop),
+          label: const Text('Chỉnh lại'),
+        ),
+    ],
+  );
+}
+
 /// Drag to move, pinch or use the slider to resize the picture in the frame.
 class ImageAdjustScreen extends StatefulWidget {
   const ImageAdjustScreen({
@@ -130,9 +158,20 @@ class _ImageAdjustScreenState extends State<ImageAdjustScreen> {
         padding: const EdgeInsets.fromLTRB(Space.l, 0, Space.l, Space.s),
         child: SizedBox(
           width: double.infinity,
-          child: FilledButton(
-            onPressed: ready ? _apply : null,
-            child: Text(_working ? 'Đang xử lý...' : 'Dùng ảnh này'),
+          // While working the button keeps its colour and shows a spinner:
+          // the greyed-out text was hard to read in dark mode (UX3-14).
+          child: FilledButton.icon(
+            onPressed: ready ? _apply : (_working ? () {} : null),
+            icon: _working
+                ? SizedBox.square(
+                    dimension: 18,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: Theme.of(context).colorScheme.onPrimary,
+                    ),
+                  )
+                : const Icon(Icons.check),
+            label: Text(_working ? 'Đang xử lý...' : 'Dùng ảnh này'),
           ),
         ),
       ),
@@ -229,15 +268,30 @@ class _ImageAdjustScreenState extends State<ImageAdjustScreen> {
     // The slider is logarithmic so shrinking is as easy as enlarging.
     final min = math.log(Framing.minZoom);
     final max = math.log(Framing.maxZoom(aspect, widget.frameAspect));
+    final scheme = Theme.of(context).colorScheme;
+    final fill = Framing.fillZoom(aspect, widget.frameAspect);
+    bool near(double a, double b) => (a - b).abs() < 0.01;
+    final centred = near(_framing.dx, 0) && near(_framing.dy, 0);
+    final isFit = centred && near(_framing.zoom, 1);
+    final isFill = centred && near(_framing.zoom, fill);
+    void zoomBy(double factor) => _set(
+      Framing(zoom: _framing.zoom * factor, dx: _framing.dx, dy: _framing.dy),
+    );
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: Space.l),
       child: Column(
         children: [
           Row(
             children: [
-              const Icon(Icons.zoom_out),
+              // Real buttons, not decoration (UX3-14).
+              IconButton(
+                tooltip: 'Thu nhỏ',
+                onPressed: ready ? () => zoomBy(1 / 1.25) : null,
+                icon: const Icon(Icons.zoom_out),
+              ),
               Expanded(
                 child: Slider(
+                  inactiveColor: scheme.outline,
                   value: math.log(_framing.zoom).clamp(min, max),
                   min: min,
                   max: max,
@@ -254,26 +308,27 @@ class _ImageAdjustScreenState extends State<ImageAdjustScreen> {
                       : null,
                 ),
               ),
-              const Icon(Icons.zoom_in),
+              IconButton(
+                tooltip: 'Phóng to',
+                onPressed: ready ? () => zoomBy(1.25) : null,
+                icon: const Icon(Icons.zoom_in),
+              ),
             ],
           ),
           Wrap(
             spacing: Space.s,
             alignment: WrapAlignment.center,
             children: [
-              OutlinedButton(
-                onPressed: ready ? () => _set(const Framing()) : null,
-                child: const Text('Vừa khung'),
+              // Chips show which of the two is in use (UX3-14).
+              ChoiceChip(
+                label: const Text('Vừa khung'),
+                selected: isFit,
+                onSelected: ready ? (_) => _set(const Framing()) : null,
               ),
-              OutlinedButton(
-                onPressed: ready
-                    ? () => _set(
-                        Framing(
-                          zoom: Framing.fillZoom(aspect, widget.frameAspect),
-                        ),
-                      )
-                    : null,
-                child: const Text('Lấp đầy khung'),
+              ChoiceChip(
+                label: const Text('Lấp đầy khung'),
+                selected: isFill,
+                onSelected: ready ? (_) => _set(Framing(zoom: fill)) : null,
               ),
             ],
           ),

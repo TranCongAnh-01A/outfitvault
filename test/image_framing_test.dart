@@ -173,9 +173,23 @@ void main() {
       await tester.pump(const Duration(milliseconds: 100));
     }
     expect(find.byType(Slider), findsOneWidget);
+    ChoiceChip chip(String label) =>
+        tester.widget<ChoiceChip>(find.widgetWithText(ChoiceChip, label));
+    expect(chip('Vừa khung').selected, isTrue);
     await tester.tap(find.text('Lấp đầy khung'));
     await tester.pump();
     expect(tester.widget<Slider>(find.byType(Slider)).value, greaterThan(0));
+    // UX3-14: the chosen mode is marked; the magnifiers really zoom.
+    expect(chip('Lấp đầy khung').selected, isTrue);
+    expect(chip('Vừa khung').selected, isFalse);
+    final before = tester.widget<Slider>(find.byType(Slider)).value;
+    await tester.tap(find.byTooltip('Phóng to'));
+    await tester.pump();
+    expect(
+      tester.widget<Slider>(find.byType(Slider)).value,
+      greaterThan(before),
+    );
+    expect(chip('Lấp đầy khung').selected, isFalse);
     await tester.tap(find.text('Giữ nguyên ảnh gốc'));
     await tester.pumpAndSettle();
     expect(result, source.path);

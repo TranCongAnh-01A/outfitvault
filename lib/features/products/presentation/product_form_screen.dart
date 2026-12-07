@@ -34,6 +34,9 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
   final _notes = TextEditingController();
   String? _categoryId;
   String? _imagePath;
+
+  /// The picked original, to adjust again with "Chỉnh lại" (UX3-13).
+  String? _source;
   bool _loaded = false;
   bool _saving = false;
   String? _urlError;
@@ -93,12 +96,21 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
       () => ref.read(photoPickerProvider).pickImage(),
     );
     if (picked == null || !mounted) return;
+    await _adjust(picked);
+  }
+
+  Future<void> _adjust(String source) async {
     final path = await ref.read(imageAdjusterProvider)(
       context,
-      picked,
+      source,
       productImageAspect,
     );
-    if (path != null && mounted) setState(() => _imagePath = path);
+    if (path != null && mounted) {
+      setState(() {
+        _imagePath = path;
+        _source = source;
+      });
+    }
   }
 
   bool get _missingImageAndLink =>
@@ -208,9 +220,11 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
                 children: [
                   Align(
                     alignment: Alignment.centerLeft,
+                    // Square, like the frame the picture is adjusted in
+                    // (UX3-13).
                     child: SizedBox(
-                      width: 140,
-                      height: 180,
+                      width: 160,
+                      height: 160,
                       child: InkWell(
                         onTap: _saving ? null : _pick,
                         borderRadius: BorderRadius.circular(16),
@@ -229,6 +243,16 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
                       ),
                     ),
                   ),
+                  if (_imagePath != null || existing?.mediaId != null)
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: ImageActions(
+                        onChange: _saving ? null : _pick,
+                        onAdjust: _saving || _source == null
+                            ? null
+                            : () => _adjust(_source!),
+                      ),
+                    ),
                   const SizedBox(height: Space.l),
                   TextField(
                     controller: _url,

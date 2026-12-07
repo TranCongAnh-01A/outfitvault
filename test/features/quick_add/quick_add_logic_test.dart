@@ -151,4 +151,44 @@ void main() {
     expect(sharedTextName('ao dep qua'), 'ao dep qua');
     expect(sharedTextName(' 123 '), isNull);
   });
+
+  group('UX3-10: chữ chia sẻ kiểu Shopee', () {
+    const shopee =
+        'Xem Áo thun NASA form rộng tay lỡ unisex cotton 100% Form Rộng '
+        'với giá ₫129.000. Mua ngay trên Shopee! https://s.shopee.vn/abc';
+
+    test('bỏ "Xem" đầu câu và câu bán hàng ở cuối', () {
+      expect(
+        sharedTextName(shopee),
+        'Áo thun NASA form rộng tay lỡ unisex cotton 100% Form Rộng',
+      );
+      expect(
+        sharedTextName(
+          'Check out Giày sneaker trắng for ₫350.000. Get it on Shopee now! '
+          'https://shopee.vn/x',
+        ),
+        'Giày sneaker trắng',
+      );
+      expect(
+        sharedTextName('Đầm hoa nhí - Mua ngay! https://shop.vn/d'),
+        'Đầm hoa nhí',
+      );
+      // Ordinary names are kept as they are.
+      expect(sharedTextName('Xem phim áo thun'), 'phim áo thun');
+      expect(
+        sharedTextName('Áo thun NASA mèo con https://shopee.vn/x-i.1.2'),
+        'Áo thun NASA mèo con',
+      );
+    });
+
+    test('gợi ý giá lấy từ chữ', () {
+      expect(sharedTextPrice(shopee), 129000);
+      expect(sharedTextPrice('Váy ₫99.000 - ₫129.000 https://a.vn'), 99000);
+      expect(sharedTextPrice('Quần 250.000đ'), 250000);
+      expect(sharedTextPrice('Quần 1,250,000 VND'), 1250000);
+      expect(sharedTextPrice('Áo 2 màu https://a.vn/p/129000'), isNull);
+      expect(sharedTextPrice('Áo cotton 100%'), isNull);
+      expect(sharedTextPrice('Size 38 đẹp'), isNull);
+    });
+  });
 }
