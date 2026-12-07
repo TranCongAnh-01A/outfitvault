@@ -3,12 +3,15 @@ import 'url_utils.dart';
 /// Default product name (spec 4.2): label -> link hostname -> generic.
 String suggestProductName({String? label, String? url, required DateTime now}) {
   String two(int n) => n.toString().padLeft(2, '0');
-  final date = '${two(now.day)}/${two(now.month)}';
+  // UX4-10: one pattern for every default name, always with the time, so
+  // two items made the same day from the same source do not share a name.
+  final stamp =
+      '${two(now.day)}/${two(now.month)} ${two(now.hour)}:${two(now.minute)}';
   final trimmed = label?.trim() ?? '';
-  if (trimmed.isNotEmpty) return '$trimmed – $date';
+  if (trimmed.isNotEmpty) return '$trimmed – $stamp';
   final uri = url == null ? null : parseHttpUrl(url);
-  if (uri != null) return '${hostLabel(uri)} – $date';
-  return 'Món đồ – $date ${two(now.hour)}:${two(now.minute)}';
+  if (uri != null) return '${hostLabel(uri)} – $stamp';
+  return 'Món đồ – $stamp';
 }
 
 final _slugSplit = RegExp(r'[-_+.\s]+');

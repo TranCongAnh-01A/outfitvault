@@ -10,6 +10,27 @@ import '../utils/image_framing.dart';
 const outfitImageAspect = 3 / 4;
 const productImageAspect = 1.0;
 
+/// UX4-06: the last framing used for each picked original, so "Chỉnh lại"
+/// opens where the user left it instead of back at the start. Kept in memory
+/// only (a picked file is a fresh temporary copy), and only a few entries.
+final _lastFraming = <String, Framing>{};
+
+String _framingKey(String sourcePath, double frameAspect) =>
+    '$frameAspect|$sourcePath';
+
+void _rememberFraming(String key, Framing framing) {
+  _lastFraming.remove(key);
+  _lastFraming[key] = framing;
+  while (_lastFraming.length > 8) {
+    _lastFraming.remove(_lastFraming.keys.first);
+  }
+}
+
+/// The framing remembered for [sourcePath] in a [frameAspect] frame (tests).
+@visibleForTesting
+Framing? rememberedFraming(String sourcePath, double frameAspect) =>
+    _lastFraming[_framingKey(sourcePath, frameAspect)];
+
 /// Opens the adjust screen for a freshly picked picture. Returns the path to
 /// use (the original when the user keeps it), or null when they back out.
 Future<String?> showImageAdjust(
@@ -78,7 +99,8 @@ class _ImageAdjustScreenState extends State<ImageAdjustScreen> {
   double? _imageAspect;
   bool _unreadable = false;
   bool _working = false;
-  Framing _framing = const Framing();
+  late final _key = _framingKey(widget.sourcePath, widget.frameAspect);
+  late Framing _framing = _lastFraming[_key] ?? const Framing();
   double _startZoom = 1;
 
   @override
@@ -133,6 +155,7 @@ class _ImageAdjustScreenState extends State<ImageAdjustScreen> {
       );
       return;
     }
+    _rememberFraming(_key, _framing);
     Navigator.of(context).pop(path);
   }
 

@@ -99,9 +99,17 @@ class _OutfitsScreenState extends ConsumerState<OutfitsScreen> {
               (MediaQuery.sizeOf(context).width - 3 * Space.l) / 2;
           // Two title lines at the user's text size (UX2-21).
           final titleStyle = theme.textTheme.titleSmall!;
-          final titleHeight = MediaQuery.textScalerOf(
-            context,
-          ).scale(titleStyle.fontSize! * (titleStyle.height ?? 1.4) * 2 + 4);
+          // UX4-08: measured, not estimated — Vietnamese marks above and
+          // below make two real lines taller than fontSize × height, and at
+          // 160 % the title touched the card below.
+          final titlePainter = TextPainter(
+            text: TextSpan(text: 'Ẩy\nẨy', style: titleStyle),
+            textDirection: TextDirection.ltr,
+            textScaler: MediaQuery.textScalerOf(context),
+            maxLines: 2,
+          )..layout();
+          final titleHeight = titlePainter.height + 4;
+          titlePainter.dispose();
           return CustomScrollView(
             slivers: [
               const SliverToBoxAdapter(child: BackupReminderBanner()),
@@ -194,7 +202,17 @@ class _OutfitCard extends StatelessWidget {
               children: [
                 ClipRRect(
                   borderRadius: BorderRadius.circular(14),
-                  child: MediaThumb(mediaId: item.coverMediaId),
+                  // UX4-07: the whole picture, like the detail screen. A
+                  // picture adjusted in the 3:4 frame fills the card exactly;
+                  // one kept as the original (landscape) is not cut to its
+                  // middle 40 %.
+                  child: ColoredBox(
+                    color: theme.colorScheme.surfaceContainerHighest,
+                    child: MediaThumb(
+                      mediaId: item.coverMediaId,
+                      fit: BoxFit.contain,
+                    ),
+                  ),
                 ),
                 if (item.outfit.favorite)
                   const Positioned(

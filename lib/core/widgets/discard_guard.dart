@@ -6,10 +6,21 @@ import 'package:flutter/material.dart';
 /// Saving code pops with `Navigator.pop`/`context.pop`, which this does not
 /// block; set [dirty] false while saving anyway so nothing asks twice.
 class DiscardGuard extends StatelessWidget {
-  const DiscardGuard({super.key, required this.dirty, required this.child});
+  const DiscardGuard({
+    super.key,
+    required this.dirty,
+    required this.child,
+    this.title,
+    this.message,
+  });
 
   final bool dirty;
   final Widget child;
+
+  /// Words for what is lost, when it is not typed text (UX4-11: only a new
+  /// picture was chosen). Null keeps the usual "Bỏ nội dung đang nhập?".
+  final String? title;
+  final String? message;
 
   @override
   Widget build(BuildContext context) {
@@ -17,7 +28,11 @@ class DiscardGuard extends StatelessWidget {
       canPop: !dirty,
       onPopInvokedWithResult: (didPop, _) async {
         if (didPop) return;
-        final leave = await confirmDiscard(context);
+        final leave = await confirmDiscard(
+          context,
+          title: title,
+          message: message,
+        );
         if (leave && context.mounted) Navigator.of(context).pop();
       },
       child: child,
@@ -25,12 +40,16 @@ class DiscardGuard extends StatelessWidget {
   }
 }
 
-Future<bool> confirmDiscard(BuildContext context) async {
+Future<bool> confirmDiscard(
+  BuildContext context, {
+  String? title,
+  String? message,
+}) async {
   final ok = await showDialog<bool>(
     context: context,
     builder: (ctx) => AlertDialog(
-      title: const Text('Bỏ nội dung đang nhập?'),
-      content: const Text('Những gì bạn vừa nhập sẽ không được lưu.'),
+      title: Text(title ?? 'Bỏ nội dung đang nhập?'),
+      content: Text(message ?? 'Những gì bạn vừa nhập sẽ không được lưu.'),
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(ctx, true),

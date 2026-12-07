@@ -12,21 +12,21 @@ void main() {
           url: 'https://shopee.vn/a',
           now: now,
         ),
-        'Áo ngoài – 06/12',
+        'Áo ngoài – 06/12 09:05',
       );
     });
 
     test('không có nhãn thì dùng hostname', () {
       expect(
         suggestProductName(url: 'https://www.shopee.vn/a', now: now),
-        'shopee.vn – 06/12',
+        'shopee.vn – 06/12 09:05',
       );
     });
 
     test('nhãn rỗng được coi như không có', () {
       expect(
         suggestProductName(label: '  ', url: 'https://zara.com', now: now),
-        'zara.com – 06/12',
+        'zara.com – 06/12 09:05',
       );
     });
 

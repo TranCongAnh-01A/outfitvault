@@ -70,3 +70,15 @@ int? sharedTextPrice(String text) {
   if (v == null || v < 1000 || v > 999999999) return null;
   return v;
 }
+
+/// UX4-05: a whole share message ("Xem … với giá ₫129.000 … https://…")
+/// pasted into a link field. Returns its first link plus the name and price
+/// found in the words, or null when [text] is already a plain link, is empty,
+/// or has no link at all.
+({Uri link, String? name, int? price})? splitPastedShare(String text) {
+  final t = text.trim();
+  if (t.isEmpty || isValidHttpUrl(t)) return null;
+  final urls = extractHttpUrls(t);
+  if (urls.isEmpty) return null;
+  return (link: urls.first, name: sharedTextName(t), price: sharedTextPrice(t));
+}

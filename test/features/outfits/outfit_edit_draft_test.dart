@@ -48,7 +48,7 @@ void main() {
       final nav = t.state<NavigatorState>(find.byType(Navigator).last);
       await nav.maybePop();
       await t.pumpAndSettle();
-      expect(find.text('Bỏ nội dung đang nhập?'), findsOneWidget);
+      expect(find.text('Bỏ ảnh mới?'), findsOneWidget);
       await t.tap(find.text('Bỏ'));
       await t.pumpAndSettle();
 
