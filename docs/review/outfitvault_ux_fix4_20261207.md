@@ -31,7 +31,7 @@
 | UX3-12 | ✅ Đạt (bổ sung) | Lúc khôi phục dọn máy lần này đã thấy thông báo "Đã khôi phục xong.". |
 
 **Nhận xét thêm (chưa sửa):**
-- Hộp "Vị trí “…” đã có món": nút nổi bật là **Thay món**. Người bấm nhầm chip dễ bấm tiếp nút to nhất và thay mất món cũ (ví dụ thay áo thun bằng cái kính). Nên để "Hủy" hoặc "Thêm vị trí" làm nút chính, hoặc làm nổi "Thay món" chỉ khi danh mục món khớp vị trí.
+- ~~Hộp "Vị trí “…” đã có món": nút nổi bật là **Thay món**, dễ thay nhầm.~~ **Đã sửa** theo yêu cầu người dùng: nút chính là **Hủy**; "Thay món" và "Thêm vị trí … nữa" là nút chữ (test kiểm nút chính).
 - Hộp "Vị trí mới…" ở Thêm nhanh chưa làm nổi chip "Quần" khi chưa chọn danh mục (chỉ làm nổi theo danh mục, chưa theo tên món). Có thể dùng cùng cách khớp tên như `suggestedEmptySlot`.
 
 **Dọn máy sau khi thử:** khôi phục `OutfitVault_du_lieu_that.zip` (12 · 32 · 44), cỡ chữ 1.0, xoay tự động bật, giao diện Tối. App trên emulator giờ là bản release có sửa UX4-01…04 (commit 64d5204).

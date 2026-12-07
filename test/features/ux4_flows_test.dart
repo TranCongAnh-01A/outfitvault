@@ -105,6 +105,9 @@ void main() {
       await t.pumpAndSettle();
       expect(find.text('Vị trí “Áo” đã có món'), findsOneWidget);
       expect(find.textContaining('Đang là “Áo vest”'), findsOneWidget);
+      // The safe choice is the prominent button.
+      expect(find.widgetWithText(FilledButton, 'Hủy'), findsOneWidget);
+      expect(find.widgetWithText(FilledButton, 'Thay món'), findsNothing);
       await t.tap(find.text('Thay món'));
       await settleReal(
         t,

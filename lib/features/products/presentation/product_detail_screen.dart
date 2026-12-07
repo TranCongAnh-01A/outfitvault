@@ -186,18 +186,20 @@ Future<void> _attachToOutfit(
           'Đang là “${filled.productTitle ?? 'một món khác'}”. '
           'Thay bằng món này, hay thêm một vị trí “${filled.label}” nữa?',
         ),
+        // The safe choice is the prominent one: whoever tapped the chip by
+        // mistake should not replace the item there with one more tap.
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Hủy'),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Thay món'),
           ),
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
             child: Text('Thêm vị trí ${filled.label} nữa'),
           ),
           FilledButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Thay món'),
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Hủy'),
           ),
         ],
       ),
