@@ -49,6 +49,8 @@ void appTest(
           sharedPreferencesProvider.overrideWithValue(sp),
           servicesProvider.overrideWithValue(f.services),
           photoPickerProvider.overrideWithValue(picker),
+          // The adjust screen is tested on its own; keep the picked file.
+          imageAdjusterProvider.overrideWithValue((_, path, _) async => path),
           if (shareBridge != null)
             shareBridgeProvider.overrideWithValue(shareBridge),
           backupServiceProvider.overrideWithValue(

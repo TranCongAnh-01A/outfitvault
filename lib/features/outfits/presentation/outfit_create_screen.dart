@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../app/providers.dart';
 import '../../../app/theme/app_colors.dart';
+import '../../../core/widgets/image_adjust_screen.dart';
 import '../../../core/widgets/discard_guard.dart';
 import '../../../core/widgets/feedback.dart';
 import '../../../core/widgets/save_bar.dart';
@@ -30,9 +31,15 @@ class _OutfitCreateScreenState extends ConsumerState<OutfitCreateScreen> {
   }
 
   Future<void> _pick() async {
-    final path = await guarded(
+    final picked = await guarded(
       context,
       () => ref.read(photoPickerProvider).pickImage(),
+    );
+    if (picked == null || !mounted) return;
+    final path = await ref.read(imageAdjusterProvider)(
+      context,
+      picked,
+      outfitImageAspect,
     );
     if (path != null && mounted) setState(() => _imagePath = path);
   }
@@ -72,7 +79,7 @@ class _OutfitCreateScreenState extends ConsumerState<OutfitCreateScreen> {
                 padding: const EdgeInsets.all(Space.l),
                 children: [
                   AspectRatio(
-                    aspectRatio: 3 / 4,
+                    aspectRatio: outfitImageAspect,
                     child: InkWell(
                       borderRadius: BorderRadius.circular(16),
                       onTap: _saving ? null : _pick,

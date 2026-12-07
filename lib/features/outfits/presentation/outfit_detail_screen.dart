@@ -91,7 +91,7 @@ class OutfitDetailScreen extends ConsumerWidget {
                 ),
                 child: MediaThumb(
                   mediaId: detail.coverMediaId,
-                  fit: BoxFit.cover,
+                  fit: BoxFit.contain,
                 ),
               ),
             ),

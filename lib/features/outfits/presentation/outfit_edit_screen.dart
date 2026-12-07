@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../app/providers.dart';
 import '../../../app/theme/app_colors.dart';
+import '../../../core/widgets/image_adjust_screen.dart';
 import '../../../core/widgets/discard_guard.dart';
 import '../../../core/widgets/feedback.dart';
 import '../../../core/widgets/media_image.dart';
@@ -63,9 +64,15 @@ class _OutfitEditScreenState extends ConsumerState<OutfitEditScreen> {
   }
 
   Future<void> _replaceImage() async {
-    final path = await guarded(
+    final picked = await guarded(
       context,
       () => ref.read(photoPickerProvider).pickImage(),
+    );
+    if (picked == null || !mounted) return;
+    final path = await ref.read(imageAdjusterProvider)(
+      context,
+      picked,
+      outfitImageAspect,
     );
     if (path == null || !mounted) return;
     await guarded(
@@ -102,7 +109,10 @@ class _OutfitEditScreenState extends ConsumerState<OutfitEditScreen> {
                           height: 200,
                           child: ClipRRect(
                             borderRadius: BorderRadius.circular(16),
-                            child: MediaThumb(mediaId: detail.coverMediaId),
+                            child: MediaThumb(
+                              mediaId: detail.coverMediaId,
+                              fit: BoxFit.contain,
+                            ),
                           ),
                         ),
                         TextButton.icon(
