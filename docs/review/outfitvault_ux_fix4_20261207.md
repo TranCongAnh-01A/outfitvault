@@ -51,3 +51,21 @@
 | UX4-13 | ✅ Đã sửa | Chi tiết món: nút "Gắn vào bộ đồ" nằm **ngang dòng "Đang dùng trong N bộ đồ"** (nút chữ bên phải), không còn bị danh sách bộ đồ đẩy xuống. | `ux4_flows_test.dart` (món dùng trong 4 bộ: nút cùng hàng với tiêu đề) |
 
 Toàn bộ: `flutter analyze` No issues found, `flutter test` 353/353 đạt.
+
+## 5. Thử tay đợt 2 trên emulator (giank_shot, bản release commit 106637a)
+
+| Mã | Kết quả | Ghi chú |
+|---|---|---|
+| UX4-05 | ✅ Đạt | Thêm nhanh (nút trên Home) → dán "Xem Quần Jean Nam Ống Suông với giá ₫189.000. Mua ngay trên Shopee! https://s.shopee.vn/…" vào ô Link: ô chỉ còn link, dòng phụ "Đã lấy link từ đoạn chữ vừa dán · s.shopee.vn", gợi ý tên "Quần Jean Nam Ống Suông" và giá 189.000đ. Lưu ngay → Muốn mua có "Quần Jean Nam Ống Suông · 189.000đ". Form món đồ: chỉ kiểm bằng widget test. |
+| UX4-06 | ✅ Đạt | Sửa bộ đồ → Đổi ảnh → Lấp đầy khung + phóng to 156% → Dùng ảnh này → Chỉnh lại: mở lại đúng 156%, không về 100%. |
+| UX4-07 | ✅ Đạt | Bộ đồ mới với ảnh ngang 2:1, Giữ nguyên ảnh gốc: thẻ Home hiện trọn ảnh (cả 4 cột màu) trên nền xám. |
+| UX4-08 | ✅ Đạt | Cỡ chữ 1.6: "Công sở thanh / lịch" 2 dòng, cách thẻ hàng dưới rõ ràng, không chạm ảnh. Cỡ 1.0 vẫn gọn. |
+| UX4-09 | ✅ Đạt | Cỡ 1.6, chia sẻ chữ tên dài: chip "Dùng tên: Quần Jean Nam Ống Suông Rộng Phong C…" 2 dòng; dòng phụ phía trên hiện trọn tên. |
+| UX4-10 | ✅ Đạt | Thêm nhanh không link: "Để trống thì app đặt: Món đồ – 07/12 22:24". Bộ đồ không đặt tên: "Outfit – 07/12/2026 22:28" (giữ như UX2-09). |
+| UX4-11 | ✅ Đạt | Chỉ đổi ảnh → Back: "Bỏ ảnh mới?" / "Ảnh mới chưa được lưu. Bộ đồ sẽ giữ ảnh cũ.". Đổi ảnh + sửa tên → "Bỏ nội dung đang nhập?" / "Ảnh mới và những gì bạn vừa sửa sẽ không được lưu.". Bỏ → tên và ảnh cũ còn nguyên. |
+| UX4-13 | ✅ Đạt | Chi tiết "Kính đổi màu…": "Gắn vào bộ đồ" là nút chữ bên phải dòng "Đang dùng trong 2 bộ đồ". |
+| UX4-12 | ⏸ | Bộ chọn ảnh vẫn phải bấm Done (như báo cáo), cần máy thật. |
+
+**Nhận xét nhỏ (chưa sửa):** hộp "Bỏ ảnh mới?" vẫn dùng nút "Tiếp tục nhập"; khi chỉ đổi ảnh có thể đổi thành "Giữ lại".
+
+**Dọn máy:** khôi phục `OutfitVault_du_lieu_that.zip` (12 · 32 · 44), xoá ảnh thử `ux4_land.jpg` và `ui.xml`, cỡ chữ 1.0, xoay tự động bật, giao diện Tối. App trên emulator là bản release commit 106637a.
