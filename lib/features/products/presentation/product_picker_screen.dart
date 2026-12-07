@@ -10,6 +10,7 @@ import '../../../core/utils/url_utils.dart';
 import '../../../core/widgets/empty_state.dart';
 import '../../../core/widgets/media_image.dart';
 import '../data/product_repository.dart';
+import '../domain/product_filter.dart';
 
 /// Chooses an existing product (or creates one) for a slot. Pops the product id.
 class ProductPickerScreen extends ConsumerStatefulWidget {
@@ -37,6 +38,17 @@ class _ProductPickerScreenState extends ConsumerState<ProductPickerScreen> {
   Widget build(BuildContext context) {
     final products = ref.watch(productListProvider);
     final tokens = searchTokens(_query);
+    // UX2-07: the category named like the position ("Giày") goes first.
+    final categories = ref.watch(categoriesProvider).valueOrNull ?? const [];
+    final label = widget.slotLabel;
+    final categoryId = label == null
+        ? null
+        : categories
+              .where(
+                (c) => normalizeSearchKey(c.name) == normalizeSearchKey(label),
+              )
+              .map((c) => c.id)
+              .firstOrNull;
     return Scaffold(
       appBar: AppBar(
         title: const Text('Chọn món đồ'),
@@ -49,11 +61,6 @@ class _ProductPickerScreenState extends ConsumerState<ProductPickerScreen> {
                   child: Text('Cho vị trí: ${widget.slotLabel}'),
                 ),
               ),
-      ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: _createNew,
-        icon: const Icon(Icons.add),
-        label: const Text('Món mới'),
       ),
       body: Column(
         children: [
@@ -76,44 +83,70 @@ class _ProductPickerScreenState extends ConsumerState<ProductPickerScreen> {
                 message: 'Dữ liệu của bạn vẫn an toàn.',
               ),
               data: (all) {
-                final items = tokens.isEmpty
+                final filtered = tokens.isEmpty
                     ? all
                     : all
                           .where((e) => matchesSearch(e.product.title, tokens))
                           .toList();
+                final ranked = rankForCategory(filtered, categoryId);
+                final items = ranked.items;
+                final matching = ranked.matching;
+                // One "create" row only (the floating button that covered
+                // rows is gone, UX2-07); it also stays when nothing matches.
+                final newTile = ListTile(
+                  leading: const SizedBox(
+                    width: 48,
+                    height: 48,
+                    child: Icon(Icons.add_circle_outline),
+                  ),
+                  title: const Text('Tạo món đồ mới'),
+                  subtitle: const Text('Bằng ảnh hoặc link mua'),
+                  onTap: _createNew,
+                );
                 if (items.isEmpty) {
-                  return EmptyState(
-                    icon: Icons.checkroom_outlined,
-                    title: all.isEmpty
-                        ? 'Chưa có món nào'
-                        : 'Không có món phù hợp',
-                    message: 'Bấm "Món mới" để thêm bằng ảnh hoặc link.',
+                  return ListView(
+                    children: [
+                      newTile,
+                      EmptyState(
+                        icon: Icons.checkroom_outlined,
+                        title: all.isEmpty
+                            ? 'Chưa có món nào'
+                            : 'Không có món phù hợp',
+                        message:
+                            'Chạm "Tạo món đồ mới" để thêm bằng ảnh '
+                            'hoặc link.',
+                      ),
+                    ],
                   );
                 }
-                return ListView.builder(
-                  padding: const EdgeInsets.only(bottom: 88),
-                  itemCount: items.length + 1,
-                  itemBuilder: (_, i) {
-                    // "New item" first: the quickest path when nothing fits
-                    // (UX-10).
-                    if (i == 0) {
-                      return ListTile(
-                        leading: const SizedBox(
-                          width: 48,
-                          height: 48,
-                          child: Icon(Icons.add_circle_outline),
-                        ),
-                        title: const Text('Tạo món đồ mới'),
-                        subtitle: const Text('Bằng ảnh hoặc link mua'),
-                        onTap: _createNew,
-                      );
-                    }
-                    final item = items[i - 1];
-                    return _PickerTile(
-                      item: item,
-                      onTap: () => context.pop(item.product.id),
-                    );
-                  },
+                Widget header(String text) => Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    Space.l,
+                    Space.m,
+                    Space.l,
+                    Space.xs,
+                  ),
+                  child: Text(
+                    text,
+                    style: Theme.of(context).textTheme.labelLarge,
+                  ),
+                );
+                final rows = <Widget>[
+                  newTile,
+                  if (matching > 0) header('Danh mục $label'),
+                  for (var i = 0; i < items.length; i++) ...[
+                    if (matching > 0 && i == matching) header('Món khác'),
+                    _PickerTile(
+                      item: items[i],
+                      onTap: () => context.pop(items[i].product.id),
+                    ),
+                  ],
+                ];
+                return ListView(
+                  padding: EdgeInsets.only(
+                    bottom: Space.xl + MediaQuery.paddingOf(context).bottom,
+                  ),
+                  children: rows,
                 );
               },
             ),

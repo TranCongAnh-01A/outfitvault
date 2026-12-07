@@ -129,4 +129,17 @@ void main() {
     expect(ids(ProductSort.priceAsc), ['c', 'd', 'a', 'b']);
     expect(ids(ProductSort.priceDesc), ['a', 'd', 'c', 'b']);
   });
+
+  test('UX2-07: món cùng danh mục với vị trí lên đầu, giữ thứ tự', () {
+    final list = [
+      item('a', category: 'cat-top'),
+      item('b', category: 'cat-shoes'),
+      item('c'),
+      item('d', category: 'cat-shoes'),
+    ];
+    final r = rankForCategory(list, 'cat-shoes');
+    expect(r.items.map((e) => e.product.id), ['b', 'd', 'a', 'c']);
+    expect(r.matching, 2);
+    expect(rankForCategory(list, null).matching, 0);
+  });
 }

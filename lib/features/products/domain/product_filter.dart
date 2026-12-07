@@ -97,3 +97,21 @@ List<ProductListItem> sortProducts(
   });
   return [for (final e in indexed) e.$2];
 }
+
+/// Picker order for a position (UX2-07): items of [categoryId] first, the
+/// rest after, each group keeping its order. Returns how many matched.
+({List<ProductListItem> items, int matching}) rankForCategory(
+  List<ProductListItem> items,
+  String? categoryId,
+) {
+  if (categoryId == null) return (items: items, matching: 0);
+  final first = [
+    for (final e in items)
+      if (e.product.categoryId == categoryId) e,
+  ];
+  final rest = [
+    for (final e in items)
+      if (e.product.categoryId != categoryId) e,
+  ];
+  return (items: [...first, ...rest], matching: first.length);
+}

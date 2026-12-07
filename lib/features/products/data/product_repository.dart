@@ -227,6 +227,15 @@ FROM products p''';
     );
   }
 
+  /// Sets or clears what was paid (UX2-12: edited right on the detail).
+  Future<void> setPurchasePrice(String id, int? vnd) =>
+      (db.update(db.products)..where((t) => t.id.equals(id))).write(
+        ProductsCompanion(
+          purchasePriceVnd: Value(vnd),
+          updatedAt: Value(_nowMs),
+        ),
+      );
+
   Future<void> setPurchaseStatus(String id, String status) =>
       (db.update(db.products)..where((t) => t.id.equals(id))).write(
         ProductsCompanion(

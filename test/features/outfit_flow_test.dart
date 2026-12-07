@@ -24,7 +24,7 @@ void main() {
 
       // Picker opens right away; create a new product from a link only.
       expect(find.text('Chọn món đồ'), findsOneWidget);
-      await tester.tap(find.text('Món mới'));
+      await tester.tap(find.text('Tạo món đồ mới'));
       await tester.pumpAndSettle();
       await tester.enterText(
         find.widgetWithText(TextField, 'Link mua'),
