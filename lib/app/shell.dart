@@ -23,57 +23,49 @@ class AppShell extends ConsumerWidget {
         _showNotice(context, ref, ref.read(appNoticeProvider));
       });
     }
-    // UX2-08: Back on Muốn mua / Đã có returns to Bộ đồ (filters are kept by
-    // the indexed stack); only Back on Bộ đồ leaves the app.
-    return PopScope(
-      canPop: shell.currentIndex == 0,
-      onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) shell.goBranch(0);
-      },
-      child: Scaffold(
-        appBar: AppBar(
-          title: const Text('OutfitVault'),
-          actions: [
-            IconButton(
-              tooltip: 'Thêm nhanh bằng link',
-              icon: const Icon(Icons.add_link),
-              onPressed: () => context.push('/quick-add'),
-            ),
-            IconButton(
-              tooltip: 'Tìm kiếm',
-              icon: const Icon(Icons.search),
-              onPressed: () => context.push('/search'),
-            ),
-            IconButton(
-              tooltip: 'Cài đặt',
-              icon: const Icon(Icons.settings_outlined),
-              onPressed: () => context.push('/settings'),
-            ),
-          ],
-        ),
-        body: shell,
-        bottomNavigationBar: NavigationBar(
-          selectedIndex: shell.currentIndex,
-          onDestinationSelected: (i) =>
-              shell.goBranch(i, initialLocation: i == shell.currentIndex),
-          destinations: const [
-            NavigationDestination(
-              icon: Icon(Icons.checkroom_outlined),
-              selectedIcon: Icon(Icons.checkroom),
-              label: 'Bộ đồ',
-            ),
-            NavigationDestination(
-              icon: Icon(Icons.favorite_border),
-              selectedIcon: Icon(Icons.favorite),
-              label: 'Muốn mua',
-            ),
-            NavigationDestination(
-              icon: Icon(Icons.inventory_2_outlined),
-              selectedIcon: Icon(Icons.inventory_2),
-              label: 'Đã có',
-            ),
-          ],
-        ),
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('OutfitVault'),
+        actions: [
+          IconButton(
+            tooltip: 'Thêm nhanh bằng link',
+            icon: const Icon(Icons.add_link),
+            onPressed: () => context.push('/quick-add'),
+          ),
+          IconButton(
+            tooltip: 'Tìm kiếm',
+            icon: const Icon(Icons.search),
+            onPressed: () => context.push('/search'),
+          ),
+          IconButton(
+            tooltip: 'Cài đặt',
+            icon: const Icon(Icons.settings_outlined),
+            onPressed: () => context.push('/settings'),
+          ),
+        ],
+      ),
+      body: shell,
+      bottomNavigationBar: NavigationBar(
+        selectedIndex: shell.currentIndex,
+        onDestinationSelected: (i) =>
+            shell.goBranch(i, initialLocation: i == shell.currentIndex),
+        destinations: const [
+          NavigationDestination(
+            icon: Icon(Icons.checkroom_outlined),
+            selectedIcon: Icon(Icons.checkroom),
+            label: 'Bộ đồ',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.favorite_border),
+            selectedIcon: Icon(Icons.favorite),
+            label: 'Muốn mua',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.inventory_2_outlined),
+            selectedIcon: Icon(Icons.inventory_2),
+            label: 'Đã có',
+          ),
+        ],
       ),
     );
   }
@@ -82,5 +74,29 @@ class AppShell extends ConsumerWidget {
     if (text == null) return;
     ref.read(appNoticeProvider.notifier).state = null;
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+  }
+}
+
+/// Wraps the Muốn mua / Đã có tab: Back goes to the Bộ đồ tab (filters are
+/// kept by the indexed stack) instead of leaving the app (UX2-08).
+///
+/// It sits inside the tab's own navigator, not around the shell: with
+/// Android's predictive back the framework only receives Back when some
+/// navigator reports it can handle it, and the tab navigator (one page, cannot
+/// pop) would otherwise report "no" over a PopScope placed on the shell.
+class BackToFirstTab extends StatelessWidget {
+  const BackToFirstTab({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) StatefulNavigationShell.maybeOf(context)?.goBranch(0);
+      },
+      child: child,
+    );
   }
 }

@@ -92,13 +92,16 @@ class _QuickAddScreenState extends ConsumerState<QuickAddScreen> {
     if (mounted &&
         _outfitId == null &&
         outfits.any((o) => o.outfit.id == last)) {
-      await _chooseOutfit(last);
+      await _chooseOutfit(last, remembered: true);
     }
   }
 
   /// UX2-04: choosing an outfit preselects its first empty position, so
   /// "Gắn vào bộ đồ" never silently means "not attached".
-  Future<void> _chooseOutfit(String? id) async {
+  /// A [remembered] outfit (last time's choice) is only kept when it has an
+  /// empty position; otherwise the form would block Save for a choice the
+  /// user never made.
+  Future<void> _chooseOutfit(String? id, {bool remembered = false}) async {
     setState(() {
       _outfitId = id;
       _slotId = null;
@@ -110,7 +113,11 @@ class _QuickAddScreenState extends ConsumerState<QuickAddScreen> {
       return;
     }
     final empty = detail.slots.where((s) => !s.hasProduct);
-    if (empty.isNotEmpty) setState(() => _slotId = empty.first.slotId);
+    if (empty.isNotEmpty) {
+      setState(() => _slotId = empty.first.slotId);
+    } else if (remembered) {
+      setState(() => _outfitId = null);
+    }
   }
 
   @override
@@ -193,6 +200,8 @@ class _QuickAddScreenState extends ConsumerState<QuickAddScreen> {
                 ? 'Đã lưu vào thư viện, chưa gắn vào bộ đồ nào.'
                 : 'Đã lưu và gắn vào “$attachedTo”.',
           ),
+          // With an action the SnackBar would stay until dismissed.
+          persist: false,
           action: SnackBarAction(
             label: 'Xem',
             onPressed: () => router.push<void>(

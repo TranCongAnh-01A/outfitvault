@@ -268,20 +268,24 @@ class _AddSlotDialogState extends ConsumerState<AddSlotDialog> {
               hintText: 'Ví dụ: Áo ngoài, Túi',
             ),
           ),
+          const SizedBox(height: Space.s),
+          // A separate, explicit choice: Back in the picker never leaves an
+          // empty row behind (UX2-02).
+          TextButton.icon(
+            onPressed: () => Navigator.pop(context, (
+              label: _controller.text,
+              categoryId: null,
+              emptyOnly: true,
+            )),
+            icon: const Icon(Icons.add_box_outlined, size: 18),
+            label: const Text('Chỉ tạo vị trí trống'),
+          ),
         ],
       ),
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
           child: const Text('Hủy'),
-        ),
-        TextButton(
-          onPressed: () => Navigator.pop(context, (
-            label: _controller.text,
-            categoryId: null,
-            emptyOnly: true,
-          )),
-          child: const Text('Tạo vị trí trống'),
         ),
         FilledButton(
           onPressed: () => Navigator.pop(context, (

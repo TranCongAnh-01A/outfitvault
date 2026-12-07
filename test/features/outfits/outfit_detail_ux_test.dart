@@ -137,7 +137,7 @@ void main() {
       final before = await t.runAsync(() => f.count('outfit_slots'));
       await openAddDialog(t);
       await t.enterText(find.byType(TextField), 'Túi');
-      await t.tap(find.text('Tạo vị trí trống'));
+      await t.tap(find.text('Chỉ tạo vị trí trống'));
       await settleReal(t);
       expect(await t.runAsync(() => f.count('outfit_slots')), before! + 1);
     }, seed: _seed);
