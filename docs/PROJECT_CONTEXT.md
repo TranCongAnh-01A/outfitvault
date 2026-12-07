@@ -2,7 +2,7 @@
 
 > ⚠️ File nằm trong danh sách file tên cố định (WORKING_RULES 1.3) — **luôn ghi đè/cập nhật trực tiếp**, không đính kèm ngày tháng.
 
-**Cập nhật lần cuối:** 2026-12-07 14:00
+**Cập nhật lần cuối:** 2026-12-07 16:00
 
 ---
 
@@ -19,7 +19,7 @@
   - Đổi điện thoại vẫn khôi phục được từ file sao lưu trên Drive.
 - **Đối tượng người dùng:** Chủ dự án. Sau một tuần dùng thật, chia APK cho nhóm nhỏ bạn bè (dưới 10 người, không phải lập trình viên). Mỗi máy là một bộ dữ liệu riêng, không chia sẻ hay đồng bộ giữa người dùng.
 - **Phân phối:** APK Android ký release, phát thủ công (GitHub Releases riêng tư hoặc link Drive) kèm SHA-256 và ghi chú thay đổi. Không cần Play Store.
-- **Trạng thái hiện tại:** Trên `main` (2026-12-07): đủ các phiên 0, A, B, C, D, E. Mọi phần P0 có code; Phiên E đã kiểm chứng trên emulator (bảng T01–T54, NFR-02/03 với 500–2000 bộ đồ, dark mode + chữ x2, cài đè release giữ dữ liệu), sửa màn hình lỗi khi không mở được dữ liệu, xoá PoC/lối vào debug, cấu hình ký release đọc `android/key.properties`, viết README và hướng dẫn cho bạn bè. 258 test pass. Kết quả: [review MVP](./review/outfitvault_mvp_review_20261207.md). Tiếp theo (người dùng làm): tạo keystore + `key.properties` rồi build APK ký thật (`outfitvault_setup.md` mục 10); thử máy thật theo checklist trong review (Drive trong picker T21/T53, T15, chia sẻ từ Chrome/Shopee, khôi phục sau cài mới); đo UX-01..05; rồi bắt đầu tuần dùng thật. T28 (migration thật) chờ schema v2.
+- **Trạng thái hiện tại:** Trên `main` (2026-12-07): đủ các phiên 0, A, B, C, D, E và một vòng sửa UX. Phiên E đã kiểm chứng trên emulator (bảng T01–T54, NFR-02/03 với 500–2000 bộ đồ, dark mode + chữ x2, cài đè release giữ dữ liệu) và cấu hình ký release đọc `android/key.properties`; người dùng đã tạo keystore, APK release ký thật đã kiểm (không INTERNET, `allowBackup=0`). Một tester khó tính soi app trên emulator ra 18 vấn đề UX ([báo cáo](./review/outfitvault_ux_review_20261207.md)); đã sửa đủ ([kết quả sửa](./review/outfitvault_ux_fix_20261207.md)): màn xem trước khôi phục nêu số lượng sẽ mất và nút an toàn là nút chính, tìm kiếm theo từ không cần đúng thứ tự, hỏi trước khi bỏ form, thuật ngữ thống nhất "Vị trí"/"Món đồ", trạng thái từng món trong bộ đồ, nhắc sao lưu nhẹ. Hoàn tác sau khi xoá không làm (rủi ro với vòng đời ảnh). 283 test pass. Tiếp theo (người dùng làm): build lại APK release sau đợt sửa UX; thử máy thật theo checklist trong [review MVP](./review/outfitvault_mvp_review_20261207.md) (Drive trong picker T21/T53, T15, chia sẻ từ Chrome/Shopee, khôi phục sau cài mới, bàn phím che form, xoay ngang, gõ tiếng Việt có dấu khi tìm); đo UX-01..05; rồi bắt đầu tuần dùng thật. Việc nhỏ còn lại: màn chọn món vẫn tìm kiểu cũ; `showComingSoon` không còn dùng. T28 (migration thật) chờ schema v2.
 
 ### 1.1. Thuật ngữ
 | Thuật ngữ | Nghĩa |
@@ -139,7 +139,7 @@ Ai được sửa thư mục nào: xem mục 3 của [bản phân tích](./plan/
 | Settings (M15) | Theme, phiên bản app/schema, dung lượng | P0 | B | Xong |
 | Quick Add bằng link (M08) | Share intent text/plain, chống lưu trùng | P0 | C | Xong (emulator), chờ thử máy thật |
 | Backup & Restore (M07) | ZIP, SAF, restore, journal, recovery | P0 | D | Xong, đã ghép vào app |
-| Phát hành MVP | Kiểm chứng, APK release, README | P0 | E | Xong trên emulator; chờ keystore + thử máy thật |
+| Phát hành MVP | Kiểm chứng, APK release, README | P0 | E | Xong trên emulator, APK ký thật đã kiểm; chờ thử máy thật |
 | M09–M13, M17 | Alternatives, Hotspots, Mix & Match, trùng lặp, lịch sử giá, Collections/Tags | P1 | sau tuần dùng thật | Chưa làm |
 | M14, M16 | Collage, bảng màu, app lock | P2 | khi có nhu cầu | Chưa làm |
 

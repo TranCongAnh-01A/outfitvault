@@ -43,6 +43,9 @@
 | `log_20261207_phienE.md` | 2026-12-07 | Nhật ký Phiên E (kiểm chứng, phát hành) | [./log/log_20261207_phienE.md](./log/log_20261207_phienE.md) |
 | `outfitvault_mvp_review_20261207.md` | 2026-12-07 | Review MVP: bảng T01–T54, NFR, checklist máy thật, cách đo UX + 8 ảnh | [./review/outfitvault_mvp_review_20261207.md](./review/outfitvault_mvp_review_20261207.md) |
 | `ban_be_huong_dan_cai_dat.md` | 2026-12-07 | Hướng dẫn cài đặt cho bạn bè (Play Protect, SHA-256, sao lưu, chuyển máy) | [./misc/ban_be_huong_dan_cai_dat.md](./misc/ban_be_huong_dan_cai_dat.md) |
+| `outfitvault_ux_review_20261207.md` | 2026-12-07 | Báo cáo kiểm thử UX (tester khó tính): 18 vấn đề + 6 ảnh | [./review/outfitvault_ux_review_20261207.md](./review/outfitvault_ux_review_20261207.md) |
+| `outfitvault_ux_fix_20261207.md` | 2026-12-07 | Kết quả sửa 18 vấn đề UX, ảnh trước/sau | [./review/outfitvault_ux_fix_20261207.md](./review/outfitvault_ux_fix_20261207.md) |
+| `log_20261207_uxfix.md` | 2026-12-07 | Nhật ký phiên sửa UX | [./log/log_20261207_uxfix.md](./log/log_20261207_uxfix.md) |
 
 ## 4. Cấu trúc Thư mục Tổng quan
 > 💡 **Quy hoạch tài liệu:** mỗi loại tài liệu có thư mục riêng (xem `WORKING_RULES.md` mục 1.1).
@@ -66,6 +69,7 @@ docs/
 │   ├── log_20261206_phienD.md
 │   ├── log_20261207_phienC.md
 │   ├── log_20261207_phienE.md
+│   ├── log_20261207_uxfix.md
 │   ├── screens_phienB/
 │   ├── screens_phienC/
 │   └── TEMPLATE_log_YYYYMMDD.md
@@ -80,7 +84,11 @@ docs/
 │   └── TEMPLATE_plan.md
 ├── review/                 # Báo cáo code review
 │   ├── outfitvault_mvp_review_20261207.md
+│   ├── outfitvault_ux_fix_20261207.md
+│   ├── outfitvault_ux_review_20261207.md
 │   ├── screens_phienE/
+│   ├── screens_ux/
+│   ├── screens_uxfix/
 │   └── TEMPLATE_review.md
 ├── spec/                   # Đặc tả do người dùng viết (Claude chỉ đọc)
 │   ├── outfitvault_spec_20261206.md
