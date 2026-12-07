@@ -42,6 +42,33 @@ class _ProductCollectionViewState extends ConsumerState<ProductCollectionView> {
   PriceFilter _price = PriceFilter.any;
   ProductSort _sort = ProductSort.recent;
   bool _showHidden = false;
+  final _scroll = ScrollController();
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  bool get _filtered =>
+      _statusIndex != 0 ||
+      _categoryId != null ||
+      _price != PriceFilter.any ||
+      _showHidden;
+
+  /// Applies a filter/sort change and shows the list from its first item, so
+  /// the new order is visible at once (UX3-16).
+  void _change(VoidCallback update) {
+    setState(update);
+    if (_scroll.hasClients) _scroll.jumpTo(0);
+  }
+
+  void _clearFilters() => _change(() {
+    _statusIndex = 0;
+    _categoryId = null;
+    _price = PriceFilter.any;
+    _showHidden = false;
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -78,24 +105,39 @@ class _ProductCollectionViewState extends ConsumerState<ProductCollectionView> {
           _sort,
         );
         final singleStatus = widget.statusOptions.length == 1;
-        return Column(
-          children: [
-            _filters(categories),
-            _summary(items),
-            Expanded(
-              child: items.isEmpty
-                  ? const EmptyState(
-                      icon: Icons.filter_alt_off_outlined,
-                      title: 'Không có món phù hợp',
-                      message: 'Thử bỏ bớt bộ lọc.',
-                    )
-                  : ListView.builder(
-                      padding: const EdgeInsets.only(bottom: Space.xxl),
-                      itemCount: items.length,
-                      itemBuilder: (_, i) =>
-                          _Tile(item: items[i], showStatus: !singleStatus),
-                    ),
-            ),
+        // Filters and the summary scroll away with the list, like on Home,
+        // so they do not keep a third of the screen (UX3-16).
+        return CustomScrollView(
+          controller: _scroll,
+          slivers: [
+            SliverToBoxAdapter(child: _filters(categories)),
+            SliverToBoxAdapter(child: _summary(items)),
+            if (items.isEmpty)
+              SliverFillRemaining(
+                hasScrollBody: false,
+                child: EmptyState(
+                  icon: Icons.filter_alt_off_outlined,
+                  title: 'Không có món phù hợp',
+                  message: 'Thử bỏ bớt bộ lọc.',
+                  actions: [
+                    if (_filtered)
+                      OutlinedButton.icon(
+                        onPressed: _clearFilters,
+                        icon: const Icon(Icons.filter_alt_off_outlined),
+                        label: const Text('Bỏ lọc'),
+                      ),
+                  ],
+                ),
+              )
+            else
+              SliverPadding(
+                padding: const EdgeInsets.only(bottom: Space.xxl),
+                sliver: SliverList.builder(
+                  itemCount: items.length,
+                  itemBuilder: (_, i) =>
+                      _Tile(item: items[i], showStatus: !singleStatus),
+                ),
+              ),
           ],
         );
       },
@@ -152,19 +194,19 @@ class _ProductCollectionViewState extends ConsumerState<ProductCollectionView> {
                 ChoiceChip(
                   label: Text(widget.statusOptions[i].label),
                   selected: _statusIndex == i,
-                  onSelected: (_) => setState(() => _statusIndex = i),
+                  onSelected: (_) => _change(() => _statusIndex = i),
                 ),
               ],
             PopupMenuButton<String?>(
               tooltip: 'Lọc danh mục',
               onSelected: (v) =>
-                  setState(() => _categoryId = v == '' ? null : v),
+                  _change(() => _categoryId = v == '' ? null : v),
               itemBuilder: (_) => [
                 const PopupMenuItem(value: '', child: Text('Mọi danh mục')),
                 for (final c in categories)
                   PopupMenuItem<String?>(value: c.id, child: Text(c.name)),
               ],
-              child: _FixedChip(
+              child: _MenuChip(
                 label: _categoryId == null
                     ? 'Danh mục'
                     : categories.firstWhere((c) => c.id == _categoryId).name,
@@ -172,7 +214,7 @@ class _ProductCollectionViewState extends ConsumerState<ProductCollectionView> {
             ),
             PopupMenuButton<PriceFilter>(
               tooltip: 'Lọc giá',
-              onSelected: (v) => setState(() => _price = v),
+              onSelected: (v) => _change(() => _price = v),
               itemBuilder: (_) => const [
                 PopupMenuItem(
                   value: PriceFilter.any,
@@ -187,7 +229,7 @@ class _ProductCollectionViewState extends ConsumerState<ProductCollectionView> {
                   child: Text('Chưa có giá'),
                 ),
               ],
-              child: _FixedChip(
+              child: _MenuChip(
                 label: switch (_price) {
                   PriceFilter.any => 'Có giá?',
                   PriceFilter.known => 'Đã biết giá',
@@ -197,7 +239,7 @@ class _ProductCollectionViewState extends ConsumerState<ProductCollectionView> {
             ),
             PopupMenuButton<ProductSort>(
               tooltip: 'Sắp xếp',
-              onSelected: (v) => setState(() => _sort = v),
+              onSelected: (v) => _change(() => _sort = v),
               itemBuilder: (_) => const [
                 PopupMenuItem(
                   value: ProductSort.recent,
@@ -212,11 +254,16 @@ class _ProductCollectionViewState extends ConsumerState<ProductCollectionView> {
                   child: Text('Giá cao đến thấp'),
                 ),
               ],
-              child: _FixedChip(
+              child: _MenuChip(
                 label: switch (_sort) {
                   ProductSort.recent => 'Sắp xếp',
-                  ProductSort.priceAsc => 'Giá tăng dần',
-                  ProductSort.priceDesc => 'Giá giảm dần',
+                  ProductSort.priceAsc => 'Giá ↑',
+                  ProductSort.priceDesc => 'Giá ↓',
+                },
+                semanticLabel: switch (_sort) {
+                  ProductSort.recent => null,
+                  ProductSort.priceAsc => 'Sắp xếp: giá thấp đến cao',
+                  ProductSort.priceDesc => 'Sắp xếp: giá cao đến thấp',
                 },
                 icon: Icons.sort,
               ),
@@ -224,7 +271,7 @@ class _ProductCollectionViewState extends ConsumerState<ProductCollectionView> {
             FilterChip(
               label: const Text('Xem món đã ẩn'),
               selected: _showHidden,
-              onSelected: (v) => setState(() => _showHidden = v),
+              onSelected: (v) => _change(() => _showHidden = v),
             ),
           ],
         ),
@@ -233,24 +280,29 @@ class _ProductCollectionViewState extends ConsumerState<ProductCollectionView> {
   }
 }
 
-/// A menu chip whose width does not change with its label, so picking a
-/// category does not move the chips after it under the finger (UX2-16).
-class _FixedChip extends StatelessWidget {
-  const _FixedChip({required this.label, this.icon = Icons.expand_more});
+/// A menu chip with a minimum width: the short labels it switches between
+/// fit inside it, so picking one does not move the chips after it (UX2-16),
+/// yet a longer label or larger text makes it grow instead of cutting the
+/// words (UX3-05). The minimum follows the text size.
+class _MenuChip extends StatelessWidget {
+  const _MenuChip({
+    required this.label,
+    this.icon = Icons.expand_more,
+    this.semanticLabel,
+  });
 
   final String label;
   final IconData icon;
+  final String? semanticLabel;
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      width: 132,
+    final scale = MediaQuery.textScalerOf(context).scale(1);
+    return ConstrainedBox(
+      constraints: BoxConstraints(minWidth: 112 * scale),
       child: Chip(
         avatar: Icon(icon, size: 18),
-        label: SizedBox(
-          width: double.infinity,
-          child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
-        ),
+        label: Text(label, semanticsLabel: semanticLabel),
       ),
     );
   }
@@ -296,7 +348,8 @@ class _Tile extends StatelessWidget {
           ),
         ),
       ),
-      title: Text(p.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+      // Two lines tell long shop names apart (UX3-04).
+      title: Text(p.title, maxLines: 2, overflow: TextOverflow.ellipsis),
       subtitle: Text(parts.join('  ·  ')),
       onTap: () => context.push('/products/${p.id}'),
     );

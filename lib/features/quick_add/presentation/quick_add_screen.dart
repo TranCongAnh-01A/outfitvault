@@ -17,6 +17,7 @@ import '../../../core/utils/url_utils.dart';
 import '../../../core/widgets/discard_guard.dart';
 import '../../../core/widgets/feedback.dart';
 import '../../../core/widgets/save_bar.dart';
+import '../../outfits/data/outfit_repository.dart';
 import '../application/quick_add_providers.dart';
 import '../domain/url_extraction.dart';
 
@@ -222,6 +223,21 @@ class _QuickAddScreenState extends ConsumerState<QuickAddScreen> {
     return detail != null && detail.slots.isNotEmpty;
   }
 
+  static const _noOutfitLabel = 'Không gắn, lưu riêng vào thư viện';
+
+  static String _slotPlaceholder(bool noSlots) =>
+      noSlots ? 'Chưa có vị trí (chỉ lưu vào thư viện)' : 'Chọn vị trí…';
+
+  static String _slotLabel(SlotView s) =>
+      s.hasProduct ? '${s.label} (sẽ thay món hiện có)' : s.label;
+
+  /// The chosen value inside a dropdown: wraps to two lines instead of being
+  /// cut at large text sizes (UX2-21).
+  static Widget _selected(String text) => Align(
+    alignment: AlignmentDirectional.centerStart,
+    child: Text(text, maxLines: 2, overflow: TextOverflow.ellipsis),
+  );
+
   String? _outfitTitle(String? id) {
     final all = ref.read(outfitListProvider).valueOrNull ?? const [];
     for (final o in all) {
@@ -412,21 +428,29 @@ class _QuickAddScreenState extends ConsumerState<QuickAddScreen> {
                     key: ValueKey('outfit-$_outfitId'),
                     initialValue: _outfitId,
                     isExpanded: true,
-                    // Taller items at large text sizes (UX2-21).
+                    // Taller items at large text sizes (UX2-21). A dense
+                    // button is one line high: at 160% the chosen text lost
+                    // its last word and the bottom of its letters.
                     itemHeight: null,
+                    isDense: false,
+                    selectedItemBuilder: (_) => [
+                      _selected(_noOutfitLabel),
+                      for (final o in recent) _selected(o.outfit.title),
+                    ],
                     decoration: const InputDecoration(
                       labelText: 'Gắn vào bộ đồ',
                     ),
                     items: [
                       const DropdownMenuItem(
                         value: null,
-                        child: Text('Không gắn, lưu riêng vào thư viện'),
+                        child: Text(_noOutfitLabel),
                       ),
                       for (final o in recent)
                         DropdownMenuItem(
                           value: o.outfit.id,
                           child: Text(
                             o.outfit.title,
+                            maxLines: 2,
                             overflow: TextOverflow.ellipsis,
                           ),
                         ),
@@ -443,6 +467,11 @@ class _QuickAddScreenState extends ConsumerState<QuickAddScreen> {
                       isExpanded: true,
                       // Taller items at large text sizes (UX2-21).
                       itemHeight: null,
+                      isDense: false,
+                      selectedItemBuilder: (_) => [
+                        _selected(_slotPlaceholder(slots.isEmpty)),
+                        for (final s in slots) _selected(_slotLabel(s)),
+                      ],
                       decoration: InputDecoration(
                         labelText: 'Vị trí trong bộ đồ',
                         errorText: _slotError,
@@ -456,19 +485,14 @@ class _QuickAddScreenState extends ConsumerState<QuickAddScreen> {
                       items: [
                         DropdownMenuItem(
                           value: null,
-                          child: Text(
-                            slots.isEmpty
-                                ? 'Chưa có vị trí (chỉ lưu vào thư viện)'
-                                : 'Chọn vị trí…',
-                          ),
+                          child: Text(_slotPlaceholder(slots.isEmpty)),
                         ),
                         for (final s in slots)
                           DropdownMenuItem(
                             value: s.slotId,
                             child: Text(
-                              s.hasProduct
-                                  ? '${s.label} (sẽ thay món hiện có)'
-                                  : s.label,
+                              _slotLabel(s),
+                              maxLines: 2,
                               overflow: TextOverflow.ellipsis,
                             ),
                           ),

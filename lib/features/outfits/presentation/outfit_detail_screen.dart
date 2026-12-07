@@ -206,6 +206,10 @@ class AddSlotDialog extends ConsumerStatefulWidget {
 class _AddSlotDialogState extends ConsumerState<AddSlotDialog> {
   final _controller = TextEditingController();
 
+  /// The buttons below the field need a typed name; the chips above already
+  /// go straight to the picker (UX3-09: no position called "Món đồ").
+  bool get _named => _controller.text.trim().isNotEmpty;
+
   @override
   void dispose() {
     _controller.dispose();
@@ -263,20 +267,25 @@ class _AddSlotDialogState extends ConsumerState<AddSlotDialog> {
           const SizedBox(height: Space.m),
           TextField(
             controller: _controller,
+            textCapitalization: TextCapitalization.sentences,
+            onChanged: (_) => setState(() {}),
             decoration: const InputDecoration(
               labelText: 'Hoặc gõ tên vị trí khác',
               hintText: 'Ví dụ: Áo ngoài, Túi',
+              helperText: 'Gõ tên rồi bấm Chọn món đồ.',
             ),
           ),
           const SizedBox(height: Space.s),
           // A separate, explicit choice: Back in the picker never leaves an
           // empty row behind (UX2-02).
           TextButton.icon(
-            onPressed: () => Navigator.pop(context, (
-              label: _controller.text,
-              categoryId: null,
-              emptyOnly: true,
-            )),
+            onPressed: !_named
+                ? null
+                : () => Navigator.pop(context, (
+                    label: _controller.text,
+                    categoryId: null,
+                    emptyOnly: true,
+                  )),
             icon: const Icon(Icons.add_box_outlined, size: 18),
             label: const Text('Chỉ tạo vị trí trống'),
           ),
@@ -288,11 +297,13 @@ class _AddSlotDialogState extends ConsumerState<AddSlotDialog> {
           child: const Text('Hủy'),
         ),
         FilledButton(
-          onPressed: () => Navigator.pop(context, (
-            label: _controller.text,
-            categoryId: null,
-            emptyOnly: false,
-          )),
+          onPressed: !_named
+              ? null
+              : () => Navigator.pop(context, (
+                  label: _controller.text,
+                  categoryId: null,
+                  emptyOnly: false,
+                )),
           child: const Text('Chọn món đồ'),
         ),
       ],

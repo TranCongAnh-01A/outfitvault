@@ -109,7 +109,9 @@ class _OutfitCreateScreenState extends ConsumerState<OutfitCreateScreen> {
                                   ),
                                 ),
                               )
-                            : Image.file(File(path), fit: BoxFit.cover),
+                            // Same as the edit form: the whole picture as it
+                            // will be stored, never cropped (UX3-03).
+                            : Image.file(File(path), fit: BoxFit.contain),
                       ),
                     ),
                   ),
