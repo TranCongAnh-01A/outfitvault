@@ -112,15 +112,42 @@ img.Image renderFraming(img.Image source, Framing framing, double frameAspect) {
   );
 }
 
+/// How long a framed temp file is kept. It only has to live until the form
+/// that picked it is saved (the app copies it into its own media folder).
+const framedTempTtl = Duration(days: 1);
+
+/// Deletes `framed_*.jpg` files in [dir] older than [ttl]. Best effort.
+void pruneFramedTemp(
+  Directory dir, {
+  Duration ttl = framedTempTtl,
+  DateTime? now,
+}) {
+  if (!dir.existsSync()) return;
+  final cutoff = (now ?? DateTime.now()).subtract(ttl);
+  for (final e in dir.listSync()) {
+    if (e is! File) continue;
+    final name = p.basename(e.path);
+    if (!name.startsWith('framed_') || !name.endsWith('.jpg')) continue;
+    try {
+      if (e.lastModifiedSync().isBefore(cutoff)) e.deleteSync();
+    } on FileSystemException {
+      // Next time.
+    }
+  }
+}
+
 /// Writes the framed picture to a new temporary JPEG and returns its path; the
 /// original file is not touched. Returns null when [sourcePath] cannot be
-/// decoded. Runs on a worker isolate.
+/// decoded. Runs on a worker isolate. Older framed files left in [outputDir]
+/// by earlier picks are removed first ([pruneFramedTemp]).
 Future<String?> writeFramedImage({
   required String sourcePath,
   required Framing framing,
   required double frameAspect,
   required Directory outputDir,
 }) {
+  outputDir.createSync(recursive: true);
+  pruneFramedTemp(outputDir);
   final target = p.join(
     outputDir.path,
     'framed_${DateTime.now().microsecondsSinceEpoch}.jpg',

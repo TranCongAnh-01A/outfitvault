@@ -135,4 +135,23 @@ void main() {
     await tester.pumpAndSettle();
     expect(result, source.path);
   });
+
+  test('old framed temp files are pruned, others are kept', () {
+    final dir = Directory.systemTemp.createTempSync('ov_framed');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final now = DateTime(2026, 12, 7, 12);
+    File old() => File(p.join(dir.path, 'framed_1.jpg'))..writeAsBytesSync([1]);
+    final stale = old()
+      ..setLastModifiedSync(now.subtract(const Duration(days: 2)));
+    final fresh = File(p.join(dir.path, 'framed_2.jpg'))
+      ..writeAsBytesSync([1])
+      ..setLastModifiedSync(now.subtract(const Duration(hours: 1)));
+    final other = File(p.join(dir.path, 'keep_me.jpg'))
+      ..writeAsBytesSync([1])
+      ..setLastModifiedSync(now.subtract(const Duration(days: 5)));
+    pruneFramedTemp(dir, now: now);
+    expect(stale.existsSync(), isFalse);
+    expect(fresh.existsSync(), isTrue);
+    expect(other.existsSync(), isTrue);
+  });
 }
