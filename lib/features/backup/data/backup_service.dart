@@ -145,6 +145,20 @@ class BackupService {
     );
   }
 
+  /// [loadOverview] now and again after every database write (UX2-01), so
+  /// the counts and "changed since backup" status never show stale data.
+  /// Only reads: the export marker is still written by [export] alone.
+  /// Listens for writes before the first load, so a write that lands while
+  /// the first overview is being read is never missed.
+  Stream<BackupOverview> watchOverview() => Stream<void>.multi((c) {
+    final sub = db.tableUpdates().listen(
+      (_) => c.add(null),
+      onError: c.addError,
+    );
+    c.onCancel = sub.cancel;
+    c.add(null);
+  }).asyncMap((_) => loadOverview());
+
   // ---- export to a user-chosen place ----------------------------------------
 
   /// Builds the ZIP, lets the user pick a destination and streams it there.

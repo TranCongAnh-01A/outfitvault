@@ -129,6 +129,42 @@ FROM outfits o ORDER BY o.created_at DESC''',
         );
   }
 
+  /// Outfits that use [productId] in some position, newest first (UX2-11:
+  /// the product screen lists them and links to each).
+  Stream<List<({String id, String title, String? coverMediaId})>>
+  watchUsingProduct(String productId) {
+    return db
+        .customSelect(
+          '''
+SELECT o.id, o.title,
+  (SELECT oi.media_id FROM outfit_images oi WHERE oi.outfit_id = o.id
+     ORDER BY oi.position LIMIT 1) AS cover
+FROM outfits o
+WHERE EXISTS (SELECT 1 FROM outfit_slots s
+  JOIN slot_options so ON so.slot_id = s.id
+  WHERE s.outfit_id = o.id AND so.product_id = ?)
+ORDER BY o.created_at DESC''',
+          variables: [Variable<String>(productId)],
+          readsFrom: {
+            db.outfits,
+            db.outfitImages,
+            db.outfitSlots,
+            db.slotOptions,
+          },
+        )
+        .watch()
+        .map(
+          (rows) => [
+            for (final r in rows)
+              (
+                id: r.read<String>('id'),
+                title: r.read<String>('title'),
+                coverMediaId: r.readNullable<String>('cover'),
+              ),
+          ],
+        );
+  }
+
   /// Emits whenever the outfit, its slots or any product shown in them change.
   Stream<OutfitDetail?> watchDetail(String id) {
     return db
@@ -276,10 +312,14 @@ ORDER BY s.position''',
 
   // ---- slots -------------------------------------------------------------
 
+  /// Adds a slot at the end; with [productId] the product is attached in
+  /// the same transaction (UX2-02: a slot is only created once the user has
+  /// picked what goes in it).
   Future<String> addSlot(
     String outfitId, {
     required String label,
     String? categoryId,
+    String? productId,
   }) async {
     final id = _newId();
     await db.transaction(() async {
@@ -302,9 +342,29 @@ ORDER BY s.position''',
               position: Value(last.read<int>('m') + 1),
             ),
           );
+      if (productId != null) {
+        await db
+            .into(db.slotOptions)
+            .insert(
+              SlotOptionsCompanion.insert(
+                id: _newId(),
+                slotId: id,
+                productId: productId,
+                isPrimary: const Value(true),
+              ),
+            );
+      }
     });
     return id;
   }
+
+  /// Renames a position (UX2-20); a blank name keeps the default.
+  Future<void> renameSlot(String slotId, String label) =>
+      (db.update(db.outfitSlots)..where((t) => t.id.equals(slotId))).write(
+        OutfitSlotsCompanion(
+          label: Value(label.trim().isEmpty ? 'Món đồ' : label.trim()),
+        ),
+      );
 
   Future<void> deleteSlot(String slotId) =>
       (db.delete(db.outfitSlots)..where((t) => t.id.equals(slotId))).go();

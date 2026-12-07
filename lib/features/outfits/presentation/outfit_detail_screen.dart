@@ -11,6 +11,7 @@ import '../../../core/widgets/feedback.dart';
 import '../../../core/widgets/media_image.dart';
 import '../data/outfit_repository.dart';
 import '../domain/outfit_metrics.dart';
+import '../domain/slot_reuse.dart';
 
 class OutfitDetailScreen extends ConsumerWidget {
   const OutfitDetailScreen({super.key, required this.outfitId});
@@ -60,6 +61,7 @@ class OutfitDetailScreen extends ConsumerWidget {
                   message:
                       'Các món đồ trong thư viện vẫn được giữ lại. Ảnh bộ đồ sẽ bị xóa khi không còn nơi nào dùng.',
                   action: 'Xóa',
+                  destructive: true,
                 );
                 if (ok && context.mounted) {
                   await guarded(context, () => repo.delete(outfitId));
@@ -123,7 +125,7 @@ class OutfitDetailScreen extends ConsumerWidget {
           Padding(
             padding: const EdgeInsets.all(Space.l),
             child: OutlinedButton.icon(
-              onPressed: () => _addSlot(context, ref),
+              onPressed: () => _addSlot(context, ref, detail.slots),
               icon: const Icon(Icons.add),
               label: const Text('Thêm món đồ'),
             ),
@@ -133,36 +135,75 @@ class OutfitDetailScreen extends ConsumerWidget {
     );
   }
 
-  Future<void> _addSlot(BuildContext context, WidgetRef ref) async {
-    final picked = await showDialog<({String label, String? categoryId})>(
+  /// UX2-02: nothing is created until the user picks a product (Back in the
+  /// picker cancels), or explicitly asks for an empty position. An empty
+  /// position with the same name is filled instead of adding a second one.
+  Future<void> _addSlot(
+    BuildContext context,
+    WidgetRef ref,
+    List<SlotView> slots,
+  ) async {
+    final picked = await showDialog<SlotChoice>(
       context: context,
-      builder: (_) => const _AddSlotDialog(),
+      builder: (_) => AddSlotDialog(existing: slots),
     );
     if (picked == null || !context.mounted) return;
-    final slotId = await guarded(
-      context,
-      () => ref
-          .read(outfitRepositoryProvider)
-          .addSlot(
-            outfitId,
-            label: picked.label,
-            categoryId: picked.categoryId,
-          ),
-    );
-    if (slotId != null && context.mounted) {
-      await pickProductForSlot(context, ref, slotId, picked.label);
+    final label = picked.label.trim().isEmpty ? 'Món đồ' : picked.label.trim();
+    final repo = ref.read(outfitRepositoryProvider);
+    final reuse = reusableEmptySlot(slots, label);
+    if (picked.emptyOnly) {
+      if (reuse != null) {
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            SnackBar(
+              content: Text('Đã có vị trí “${reuse.label}” đang trống.'),
+            ),
+          );
+        return;
+      }
+      await guarded(
+        context,
+        () =>
+            repo.addSlot(outfitId, label: label, categoryId: picked.categoryId),
+      );
+      return;
     }
+    if (reuse != null) {
+      await pickProductForSlot(context, ref, reuse.slotId, reuse.label);
+      return;
+    }
+    final productId = await context.push<String>(
+      '/products/pick',
+      extra: label,
+    );
+    if (productId == null || !context.mounted) return;
+    await guarded(
+      context,
+      () => repo.addSlot(
+        outfitId,
+        label: label,
+        categoryId: picked.categoryId,
+        productId: productId,
+      ),
+    );
   }
 }
 
-class _AddSlotDialog extends ConsumerStatefulWidget {
-  const _AddSlotDialog();
+/// What the "Thêm món đồ" dialog returns.
+typedef SlotChoice = ({String label, String? categoryId, bool emptyOnly});
+
+class AddSlotDialog extends ConsumerStatefulWidget {
+  const AddSlotDialog({super.key, this.existing = const []});
+
+  /// Positions the outfit already has, marked on the chips (UX2-02).
+  final List<SlotView> existing;
 
   @override
-  ConsumerState<_AddSlotDialog> createState() => _AddSlotDialogState();
+  ConsumerState<AddSlotDialog> createState() => _AddSlotDialogState();
 }
 
-class _AddSlotDialogState extends ConsumerState<_AddSlotDialog> {
+class _AddSlotDialogState extends ConsumerState<AddSlotDialog> {
   final _controller = TextEditingController();
 
   @override
@@ -171,11 +212,22 @@ class _AddSlotDialogState extends ConsumerState<_AddSlotDialog> {
     super.dispose();
   }
 
+  /// "đã có món" / "đang trống" for a category already used as a position.
+  String? _hint(String name) {
+    final same = [
+      for (final s in widget.existing)
+        if (sameSlotLabel(s.label, name)) s,
+    ];
+    if (same.isEmpty) return null;
+    return same.any((s) => !s.hasProduct) ? 'đang trống' : 'đã có món';
+  }
+
   @override
   Widget build(BuildContext context) {
     final categories = ref.watch(categoriesProvider).valueOrNull ?? const [];
     return AlertDialog(
       title: const Text('Món đồ ở vị trí nào?'),
+      scrollable: true,
       content: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -187,9 +239,24 @@ class _AddSlotDialogState extends ConsumerState<_AddSlotDialog> {
             children: [
               for (final c in categories)
                 ActionChip(
-                  label: Text(c.name),
-                  onPressed: () =>
-                      Navigator.pop(context, (label: c.name, categoryId: c.id)),
+                  avatar: _hint(c.name) == null
+                      ? null
+                      : Icon(
+                          _hint(c.name) == 'đang trống'
+                              ? Icons.radio_button_unchecked
+                              : Icons.check,
+                          size: 18,
+                        ),
+                  label: Text(
+                    _hint(c.name) == null
+                        ? c.name
+                        : '${c.name} (${_hint(c.name)})',
+                  ),
+                  onPressed: () => Navigator.pop(context, (
+                    label: c.name,
+                    categoryId: c.id,
+                    emptyOnly: false,
+                  )),
                 ),
             ],
           ),
@@ -200,6 +267,18 @@ class _AddSlotDialogState extends ConsumerState<_AddSlotDialog> {
               labelText: 'Hoặc gõ tên vị trí khác',
               hintText: 'Ví dụ: Áo ngoài, Túi',
             ),
+          ),
+          const SizedBox(height: Space.s),
+          // A separate, explicit choice: Back in the picker never leaves an
+          // empty row behind (UX2-02).
+          TextButton.icon(
+            onPressed: () => Navigator.pop(context, (
+              label: _controller.text,
+              categoryId: null,
+              emptyOnly: true,
+            )),
+            icon: const Icon(Icons.add_box_outlined, size: 18),
+            label: const Text('Chỉ tạo vị trí trống'),
           ),
         ],
       ),
@@ -212,8 +291,9 @@ class _AddSlotDialogState extends ConsumerState<_AddSlotDialog> {
           onPressed: () => Navigator.pop(context, (
             label: _controller.text,
             categoryId: null,
+            emptyOnly: false,
           )),
-          child: const Text('Tiếp tục'),
+          child: const Text('Chọn món đồ'),
         ),
       ],
     );
@@ -439,7 +519,28 @@ class _SlotTile extends ConsumerWidget {
                   context,
                   () => repo.moveSlot(outfitId, slot.slotId, 1),
                 );
+              case 'rename':
+                final name = await _askSlotName(context, slot.label);
+                if (name != null && context.mounted) {
+                  await guarded(
+                    context,
+                    () => repo.renameSlot(slot.slotId, name),
+                  );
+                }
               case 'delete':
+                // UX2-06: a position with an item asks first.
+                if (slot.hasProduct) {
+                  final ok = await confirm(
+                    context,
+                    title: 'Xóa vị trí “${slot.label}”?',
+                    message:
+                        'Món “${slot.productTitle ?? ''}” chỉ được bỏ khỏi bộ đồ '
+                        'này, vẫn còn trong thư viện.',
+                    action: 'Xóa vị trí',
+                    destructive: true,
+                  );
+                  if (!ok || !context.mounted) return;
+                }
                 await guarded(context, () => repo.deleteSlot(slot.slotId));
             }
           },
@@ -459,11 +560,19 @@ class _SlotTile extends ConsumerWidget {
                 slot.isRequired ? 'Đặt là không bắt buộc' : 'Đặt là bắt buộc',
               ),
             ),
+            const PopupMenuItem(value: 'rename', child: Text('Đổi tên vị trí')),
             if (!isFirst)
               const PopupMenuItem(value: 'up', child: Text('Chuyển lên')),
             if (!isLast)
               const PopupMenuItem(value: 'down', child: Text('Chuyển xuống')),
-            const PopupMenuItem(value: 'delete', child: Text('Xóa vị trí')),
+            const PopupMenuDivider(),
+            PopupMenuItem(
+              value: 'delete',
+              child: Text(
+                'Xóa vị trí',
+                style: TextStyle(color: Theme.of(context).colorScheme.error),
+              ),
+            ),
           ],
         ),
       ],
@@ -543,4 +652,33 @@ class StatusChip extends ConsumerWidget {
       ),
     );
   }
+}
+
+/// Asks for a new position name (UX2-20); null when cancelled.
+Future<String?> _askSlotName(BuildContext context, String current) {
+  final controller = TextEditingController(text: current);
+  return showDialog<String>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: const Text('Đổi tên vị trí'),
+      content: TextField(
+        controller: controller,
+        autofocus: true,
+        decoration: const InputDecoration(labelText: 'Tên vị trí'),
+        onSubmitted: (v) => Navigator.pop(ctx, v),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(ctx),
+          child: const Text('Hủy'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.pop(ctx, controller.text),
+          child: const Text('Lưu'),
+        ),
+      ],
+    ),
+  );
+  // The controller is left to GC: disposing it here would race the
+  // dialog's exit animation, which still reads it.
 }

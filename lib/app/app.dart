@@ -1,3 +1,4 @@
+import 'app_locale.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -51,6 +52,9 @@ class _OutfitVaultAppState extends ConsumerState<OutfitVaultApp> {
     return MaterialApp.router(
       title: 'OutfitVault',
       debugShowCheckedModeBanner: false,
+      locale: appLocale,
+      supportedLocales: appSupportedLocales,
+      localizationsDelegates: appLocalizationsDelegates,
       theme: buildTheme(Brightness.light),
       darkTheme: buildTheme(Brightness.dark),
       themeMode: ref.watch(themeModeProvider),

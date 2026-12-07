@@ -17,6 +17,13 @@ class SearchScreen extends ConsumerStatefulWidget {
 
 class _SearchScreenState extends ConsumerState<SearchScreen> {
   String _query = '';
+  final _controller = TextEditingController();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -26,11 +33,23 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
     return Scaffold(
       appBar: AppBar(
         title: TextField(
+          controller: _controller,
           autofocus: true,
           onChanged: (v) => setState(() => _query = v),
-          decoration: const InputDecoration(
+          decoration: InputDecoration(
             hintText: 'Tìm bộ đồ hoặc món đồ',
             border: InputBorder.none,
+            // UX2-14: clear in one tap.
+            suffixIcon: _query.isEmpty
+                ? null
+                : IconButton(
+                    tooltip: 'Xóa nội dung tìm',
+                    icon: const Icon(Icons.close),
+                    onPressed: () {
+                      _controller.clear();
+                      setState(() => _query = '');
+                    },
+                  ),
           ),
         ),
       ),
@@ -62,6 +81,13 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                       ListTile(
                         leading: _thumb(o.coverMediaId),
                         title: Text(o.outfit.title),
+                        subtitle: r.outfitMatchedBy[o.outfit.id] == null
+                            ? null
+                            : Text(
+                                'Có món: ${r.outfitMatchedBy[o.outfit.id]}',
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                              ),
                         onTap: () => context.push('/outfits/${o.outfit.id}'),
                       ),
                     if (r.products.isNotEmpty) const _Header('Món đồ'),
@@ -71,6 +97,12 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                         title: Text(p.product.title),
                         subtitle: Text(
                           [
+                            // UX2-14: status helps avoid buying twice.
+                            switch (p.product.purchaseStatus) {
+                              'owned' => 'Đã có',
+                              'ordered' => 'Đã đặt',
+                              _ => 'Muốn mua',
+                            },
                             formatVnd(p.product.referencePriceVnd),
                             if (p.product.isArchived) 'Đã ẩn',
                           ].join('  ·  '),

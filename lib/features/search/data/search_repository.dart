@@ -4,9 +4,17 @@ import '../../outfits/data/outfit_repository.dart';
 import '../../products/data/product_repository.dart';
 
 class SearchResults {
-  const SearchResults({this.outfits = const [], this.products = const []});
+  const SearchResults({
+    this.outfits = const [],
+    this.products = const [],
+    this.outfitMatchedBy = const {},
+  });
   final List<OutfitListItem> outfits;
   final List<ProductListItem> products;
+
+  /// Outfit id -> names of its items that matched, for outfits found only
+  /// through an item (UX2-14: say why it is listed).
+  final Map<String, String> outfitMatchedBy;
   bool get isEmpty => outfits.isEmpty && products.isEmpty;
 }
 
@@ -37,6 +45,7 @@ class SearchRepository {
             db.products,
             db.productImages,
             db.productLinks,
+            db.categories,
           },
         )
         .watch()
@@ -54,7 +63,7 @@ class SearchRepository {
 SELECT o.*,
   (SELECT oi.media_id FROM outfit_images oi WHERE oi.outfit_id = o.id
      ORDER BY oi.position LIMIT 1) AS cover,
-  (SELECT group_concat(p.title, ' | ') FROM outfit_slots s
+  (SELECT group_concat(p.title, char(31)) FROM outfit_slots s
      JOIN slot_options so ON so.slot_id = s.id
      JOIN products p ON p.id = so.product_id
      WHERE s.outfit_id = o.id) AS related
@@ -69,13 +78,15 @@ FROM outfits o ORDER BY o.created_at DESC''',
         )
         .get();
     final outfits = <OutfitListItem>[];
+    final matchedBy = <String, String>{};
     for (final r in rows) {
       final o = db.outfits.map(r.data);
-      final haystack = [
-        o.title,
-        o.notes ?? '',
-        r.readNullable<String>('related') ?? '',
-      ].join(' | ');
+      final items = (r.readNullable<String>('related') ?? '')
+          .split('')
+          .where((t) => t.isNotEmpty)
+          .toList();
+      final own = [o.title, o.notes ?? ''].join(' | ');
+      final haystack = [own, ...items].join(' | ');
       if (matchesSearch(haystack, tokens)) {
         outfits.add(
           OutfitListItem(
@@ -83,21 +94,46 @@ FROM outfits o ORDER BY o.created_at DESC''',
             coverMediaId: r.readNullable<String>('cover'),
           ),
         );
+        if (!matchesSearch(own, tokens)) {
+          final hits = items
+              .where((t) => tokens.any((k) => matchesSearch(t, [k])))
+              .toSet();
+          if (hits.isNotEmpty) matchedBy[o.id] = hits.join(', ');
+        }
       }
     }
 
+    // Spec M06: the category name counts too ("giay" finds a Sandal filed
+    // under Giày, UX2-14).
+    final categoryNames = {
+      for (final c in await db.select(db.categories).get()) c.id: c.name,
+    };
     final all = await products.watchAll(includeArchived: true).first;
-    final found = all.where((e) {
+    String productText(ProductListItem e) {
       final p = e.product;
-      final hay = [
+      return [
         p.title,
         p.brand,
         p.shopName,
         p.notes,
         p.color,
+        categoryNames[p.categoryId],
       ].whereType<String>().join(' | ');
-      return matchesSearch(hay, tokens);
-    }).toList();
-    return SearchResults(outfits: outfits, products: found);
+    }
+
+    final found = all.where((e) => matchesSearch(productText(e), tokens));
+    return SearchResults(
+      outfits: rankByWordStart(
+        outfits,
+        (o) => [
+          o.outfit.title,
+          o.outfit.notes ?? '',
+          matchedBy[o.outfit.id] ?? '',
+        ].join(' | '),
+        tokens,
+      ),
+      products: rankByWordStart(found.toList(), productText, tokens),
+      outfitMatchedBy: matchedBy,
+    );
   }
 }

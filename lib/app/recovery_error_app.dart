@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'app_locale.dart';
 import 'theme/app_theme.dart';
 
 /// Shown instead of the app when start-up recovery cannot tell which dataset
@@ -46,6 +47,9 @@ class _ErrorScreen extends StatelessWidget {
     return MaterialApp(
       title: 'OutfitVault',
       debugShowCheckedModeBanner: false,
+      locale: appLocale,
+      supportedLocales: appSupportedLocales,
+      localizationsDelegates: appLocalizationsDelegates,
       theme: buildTheme(Brightness.light),
       darkTheme: buildTheme(Brightness.dark),
       home: Scaffold(

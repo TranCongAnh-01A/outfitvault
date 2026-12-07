@@ -141,4 +141,14 @@ void main() {
       expect(await f.count('products'), 0);
     });
   });
+
+  test('UX2-19: chữ đi kèm link thành gợi ý tên', () {
+    expect(
+      sharedTextName('Áo thun NASA mèo con https://shopee.vn/x-i.1.2'),
+      'Áo thun NASA mèo con',
+    );
+    expect(sharedTextName('https://shop.vn/a'), isNull);
+    expect(sharedTextName('ao dep qua'), 'ao dep qua');
+    expect(sharedTextName(' 123 '), isNull);
+  });
 }

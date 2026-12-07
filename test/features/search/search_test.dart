@@ -111,4 +111,47 @@ void main() {
     await waitFor((r) => r.isEmpty);
     await sub.cancel();
   });
+
+  group('UX2-14', () {
+    test('"giay" ra món thuộc danh mục Giày (spec M06)', () async {
+      final shoes = (await f.services.db.select(f.services.db.categories).get())
+          .firstWhere((c) => c.name == 'Giày');
+      final sandal = await f.products.create(
+        title: 'Sandal quai mảnh',
+        url: 'https://a.vn/sandal',
+        categoryId: shoes.id,
+      );
+      final r = await search.search('giay');
+      expect(r.products.map((e) => e.product.id), [sandal]);
+    });
+
+    test('khớp đầu từ lên trước ("be": Áo be trước Áo bomber)', () async {
+      final bomber = await f.products.create(
+        title: 'Áo bomber',
+        url: 'https://a.vn/1',
+      );
+      final beige = await f.products.create(
+        title: 'Áo màu be',
+        url: 'https://a.vn/2',
+      );
+      final r = await search.search('be');
+      expect(r.products.map((e) => e.product.id), [beige, bomber]);
+    });
+
+    test('bộ đồ hiện ra nhờ món thì nói tên món', () async {
+      final o = await f.outfits.create(
+        title: 'Văn phòng',
+        imagePath: f.newImage(),
+      );
+      final shirt = await f.products.create(
+        title: 'Áo sơ mi trắng',
+        url: 'https://a.vn/s',
+      );
+      final slot = await f.outfits.addSlot(o, label: 'Áo');
+      await f.outfits.setSlotProduct(slot, shirt);
+      final r = await search.search('so mi');
+      expect(r.outfitMatchedBy[o], 'Áo sơ mi trắng');
+      expect((await search.search('van phong')).outfitMatchedBy, isEmpty);
+    });
+  });
 }

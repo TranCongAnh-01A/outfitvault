@@ -76,3 +76,27 @@ class AppShell extends ConsumerWidget {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
   }
 }
+
+/// Wraps the Muốn mua / Đã có tab: Back goes to the Bộ đồ tab (filters are
+/// kept by the indexed stack) instead of leaving the app (UX2-08).
+///
+/// It sits inside the tab's own navigator, not around the shell: with
+/// Android's predictive back the framework only receives Back when some
+/// navigator reports it can handle it, and the tab navigator (one page, cannot
+/// pop) would otherwise report "no" over a PopScope placed on the shell.
+class BackToFirstTab extends StatelessWidget {
+  const BackToFirstTab({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) StatefulNavigationShell.maybeOf(context)?.goBranch(0);
+      },
+      child: child,
+    );
+  }
+}

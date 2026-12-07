@@ -52,4 +52,21 @@ void main() {
       expect(n('https://s.vn/a'), isNull);
     });
   });
+
+  test('UX2-22: cắt ở ranh giới từ, giữ chữ hoa', () {
+    final n = nameFromUrlSlug(
+      Uri.parse(
+        'https://shopee.vn/Ao-thun-NASA-in-hinh-meo-con-dang-choi-dua-'
+        'cung-phi-hanh-gia-cute-i.1.2',
+      ),
+    )!;
+    expect(n.length, lessThanOrEqualTo(60));
+    expect(n, startsWith('Ao thun NASA in hinh'));
+    const full =
+        'Ao thun NASA in hinh meo con dang choi dua cung phi hanh gia cute';
+    expect(full.startsWith(n), isTrue);
+    expect(full[n.length], ' ');
+    expect(clipAtWord('mot hai ba', 7), 'mot hai');
+    expect(clipAtWord('abcdefghij', 4), 'abcd');
+  });
 }

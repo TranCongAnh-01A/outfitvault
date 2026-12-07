@@ -11,6 +11,7 @@ import '../../../app/theme/app_colors.dart';
 import '../../../core/widgets/image_adjust_screen.dart';
 import '../../../core/platform/share_bridge.dart';
 import '../../../core/utils/money.dart';
+import '../../../core/utils/vnd_input_formatter.dart';
 import '../../../core/utils/suggest_product_name.dart';
 import '../../../core/utils/url_utils.dart';
 import '../../../core/widgets/discard_guard.dart';
@@ -22,6 +23,12 @@ import '../domain/url_extraction.dart';
 /// Quick Add form (spec 4.6, 5.6). Opened from a share ([share] set) or by
 /// hand (null: empty form, link pasted by the user). Nothing is written until
 /// the user presses Save.
+/// A product already saved with this link (UX2-19), or null.
+final _sameLinkProvider = FutureProvider.autoDispose
+    .family<({String id, String title})?, String>(
+      (ref, url) => ref.watch(productRepositoryProvider).findByUrl(url),
+    );
+
 class QuickAddScreen extends ConsumerStatefulWidget {
   const QuickAddScreen({super.key, this.share});
 
@@ -37,11 +44,15 @@ class _QuickAddScreenState extends ConsumerState<QuickAddScreen> {
   final _price = TextEditingController();
   late final String _draftId;
   late final List<Uri> _found;
+
+  /// Words shared with the link, offered as the name (UX2-19).
+  String? _sharedName;
   String? _imagePath;
   String? _outfitId;
   String? _slotId;
   String? _urlError;
   String? _priceError;
+  String? _slotError;
   var _saving = false;
   var _initialUrl = '';
 
@@ -62,6 +73,9 @@ class _QuickAddScreenState extends ConsumerState<QuickAddScreen> {
         ? const []
         : extractHttpUrls(widget.share!.text);
     if (_found.isNotEmpty) _url.text = _found.first.toString();
+    _sharedName = widget.share == null
+        ? null
+        : sharedTextName(widget.share!.text);
     _initialUrl = _url.text.trim();
     for (final c in [_title, _price]) {
       c.addListener(() {
@@ -78,7 +92,31 @@ class _QuickAddScreenState extends ConsumerState<QuickAddScreen> {
     if (mounted &&
         _outfitId == null &&
         outfits.any((o) => o.outfit.id == last)) {
-      setState(() => _outfitId = last);
+      await _chooseOutfit(last, remembered: true);
+    }
+  }
+
+  /// UX2-04: choosing an outfit preselects its first empty position, so
+  /// "Gắn vào bộ đồ" never silently means "not attached".
+  /// A [remembered] outfit (last time's choice) is only kept when it has an
+  /// empty position; otherwise the form would block Save for a choice the
+  /// user never made.
+  Future<void> _chooseOutfit(String? id, {bool remembered = false}) async {
+    setState(() {
+      _outfitId = id;
+      _slotId = null;
+      _slotError = null;
+    });
+    if (id == null) return;
+    final detail = await ref.read(outfitDetailProvider(id).future);
+    if (!mounted || _outfitId != id || _slotId != null || detail == null) {
+      return;
+    }
+    final empty = detail.slots.where((s) => !s.hasProduct);
+    if (empty.isNotEmpty) {
+      setState(() => _slotId = empty.first.slotId);
+    } else if (remembered) {
+      setState(() => _outfitId = null);
     }
   }
 
@@ -112,9 +150,12 @@ class _QuickAddScreenState extends ConsumerState<QuickAddScreen> {
       _urlError = urlText.isNotEmpty && !isValidHttpUrl(urlText)
           ? 'Link phải bắt đầu bằng http:// hoặc https://'
           : null;
-      _priceError = price == -1 ? 'Giá phải là số không âm' : null;
+      _priceError = price == -1 ? priceErrorText : null;
+      _slotError = _needsSlot ? 'Chọn vị trí để gắn món vào bộ đồ' : null;
     });
-    if (_urlError != null || _priceError != null) return;
+    if (_urlError != null || _priceError != null || _slotError != null) {
+      return;
+    }
     if (_imagePath == null && urlText.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Hãy dán link mua hoặc chọn ảnh.')),
@@ -125,6 +166,8 @@ class _QuickAddScreenState extends ConsumerState<QuickAddScreen> {
     final messenger = ScaffoldMessenger.of(context);
     final router = GoRouter.of(context);
     final service = ref.read(quickAddServiceProvider);
+    final attachedTo = _slotId == null ? null : _outfitTitle(_outfitId);
+    final outfitId = _outfitId;
     final result = await guarded(
       context,
       () => service.save(
@@ -149,16 +192,42 @@ class _QuickAddScreenState extends ConsumerState<QuickAddScreen> {
       );
     } else {
       router.pop();
+      final productId = result.productId;
       messenger.showSnackBar(
         SnackBar(
           content: Text(
-            _slotId == null
-                ? 'Đã lưu vào thư viện.'
-                : 'Đã lưu và gắn vào bộ đồ.',
+            attachedTo == null
+                ? 'Đã lưu vào thư viện, chưa gắn vào bộ đồ nào.'
+                : 'Đã lưu và gắn vào “$attachedTo”.',
+          ),
+          // With an action the SnackBar would stay until dismissed.
+          persist: false,
+          action: SnackBarAction(
+            label: 'Xem',
+            onPressed: () => router.push<void>(
+              attachedTo == null
+                  ? '/products/$productId'
+                  : '/outfits/$outfitId',
+            ),
           ),
         ),
       );
     }
+  }
+
+  /// An outfit with positions is chosen but none of them is (UX2-04).
+  bool get _needsSlot {
+    if (_outfitId == null || _slotId != null) return false;
+    final detail = ref.read(outfitDetailProvider(_outfitId!)).valueOrNull;
+    return detail != null && detail.slots.isNotEmpty;
+  }
+
+  String? _outfitTitle(String? id) {
+    final all = ref.read(outfitListProvider).valueOrNull ?? const [];
+    for (final o in all) {
+      if (o.outfit.id == id) return o.outfit.title;
+    }
+    return null;
   }
 
   @override
@@ -179,7 +248,11 @@ class _QuickAddScreenState extends ConsumerState<QuickAddScreen> {
       url: linkUri?.toString(),
       now: DateTime.now(),
     );
-    final slugName = linkUri == null ? null : nameFromUrlSlug(linkUri);
+    final slugName =
+        _sharedName ?? (linkUri == null ? null : nameFromUrlSlug(linkUri));
+    final sameLink = linkUri == null
+        ? null
+        : ref.watch(_sameLinkProvider(linkUri.toString())).valueOrNull;
     return DiscardGuard(
       dirty: _dirty,
       child: Scaffold(
@@ -190,6 +263,15 @@ class _QuickAddScreenState extends ConsumerState<QuickAddScreen> {
               child: ListView(
                 padding: const EdgeInsets.all(Space.l),
                 children: [
+                  if (widget.share != null && _found.isEmpty) ...[
+                    // UX2-19: say why the link field is empty.
+                    Text(
+                      'Không thấy link trong nội dung được chia sẻ. Bạn có '
+                      'thể dán link mua hoặc chọn ảnh.',
+                      style: Theme.of(context).textTheme.bodyMedium,
+                    ),
+                    const SizedBox(height: Space.m),
+                  ],
                   if (_found.length > 1) ...[
                     const Text(
                       'Tìm thấy nhiều link, chọn một. Các link còn lại sẽ không được '
@@ -237,6 +319,32 @@ class _QuickAddScreenState extends ConsumerState<QuickAddScreen> {
                           : 'Từ ${hostLabel(linkUri)}',
                     ),
                   ),
+                  if (sameLink != null && !_saving)
+                    Padding(
+                      padding: const EdgeInsets.only(top: Space.s),
+                      child: Row(
+                        children: [
+                          Icon(
+                            Icons.info_outline,
+                            size: 18,
+                            color: Theme.of(context).colorScheme.tertiary,
+                          ),
+                          const SizedBox(width: Space.s),
+                          Expanded(
+                            child: Text(
+                              'Link này đã có ở món “${sameLink.title}”.',
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                          TextButton(
+                            onPressed: () =>
+                                context.push('/products/${sameLink.id}'),
+                            child: const Text('Xem'),
+                          ),
+                        ],
+                      ),
+                    ),
                   const SizedBox(height: Space.m),
                   TextField(
                     controller: _title,
@@ -267,9 +375,12 @@ class _QuickAddScreenState extends ConsumerState<QuickAddScreen> {
                     controller: _price,
                     enabled: !_saving,
                     keyboardType: TextInputType.number,
+                    inputFormatters: const [VndInputFormatter()],
                     decoration: InputDecoration(
-                      labelText: 'Giá tham khảo (đ, không bắt buộc)',
+                      labelText: 'Giá (không bắt buộc)',
+                      helperText: 'Giá tham khảo, đơn vị đồng',
                       errorText: _priceError,
+                      errorMaxLines: 2,
                     ),
                   ),
                   const SizedBox(height: Space.m),
@@ -301,6 +412,8 @@ class _QuickAddScreenState extends ConsumerState<QuickAddScreen> {
                     key: ValueKey('outfit-$_outfitId'),
                     initialValue: _outfitId,
                     isExpanded: true,
+                    // Taller items at large text sizes (UX2-21).
+                    itemHeight: null,
                     decoration: const InputDecoration(
                       labelText: 'Gắn vào bộ đồ',
                     ),
@@ -318,12 +431,7 @@ class _QuickAddScreenState extends ConsumerState<QuickAddScreen> {
                           ),
                         ),
                     ],
-                    onChanged: _saving
-                        ? null
-                        : (v) => setState(() {
-                            _outfitId = v;
-                            _slotId = null;
-                          }),
+                    onChanged: _saving ? null : _chooseOutfit,
                   ),
                   if (_outfitId != null) ...[
                     const SizedBox(height: Space.m),
@@ -333,16 +441,25 @@ class _QuickAddScreenState extends ConsumerState<QuickAddScreen> {
                           ? _slotId
                           : null,
                       isExpanded: true,
-                      decoration: const InputDecoration(
+                      // Taller items at large text sizes (UX2-21).
+                      itemHeight: null,
+                      decoration: InputDecoration(
                         labelText: 'Vị trí trong bộ đồ',
+                        errorText: _slotError,
+                        helperText: slots.isEmpty
+                            ? 'Bộ đồ chưa có vị trí: món sẽ chỉ lưu vào thư '
+                                  'viện. Thêm vị trí ở màn chi tiết bộ đồ.'
+                            : null,
+                        helperMaxLines: 3,
+                        errorMaxLines: 2,
                       ),
                       items: [
                         DropdownMenuItem(
                           value: null,
                           child: Text(
                             slots.isEmpty
-                                ? 'Bộ đồ chưa có vị trí nào (lưu riêng)'
-                                : 'Chưa chọn vị trí (lưu riêng)',
+                                ? 'Chưa có vị trí (chỉ lưu vào thư viện)'
+                                : 'Chọn vị trí…',
                           ),
                         ),
                         for (final s in slots)
@@ -358,7 +475,10 @@ class _QuickAddScreenState extends ConsumerState<QuickAddScreen> {
                       ],
                       onChanged: _saving
                           ? null
-                          : (v) => setState(() => _slotId = v),
+                          : (v) => setState(() {
+                              _slotId = v;
+                              _slotError = null;
+                            }),
                     ),
                   ],
                 ],

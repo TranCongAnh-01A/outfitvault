@@ -43,7 +43,18 @@ String? nameFromUrlSlug(Uri uri) {
   if (words.isEmpty) return null;
   final letters = words.join().runes.length;
   if (words.length < 2 && letters < 4) return null;
-  var text = words.join(' ').toLowerCase();
-  if (text.length > 60) text = text.substring(0, 60).trimRight();
+  // UX2-22: keep the link's capitals ("NASA") and never cut inside a word.
+  final text = clipAtWord(words.join(' '), 60);
   return text[0].toUpperCase() + text.substring(1);
+}
+
+/// [text] cut to at most [max] characters at a word boundary (a single word
+/// longer than [max] is cut hard). Spaces are collapsed.
+String clipAtWord(String text, int max) {
+  final clean = text.replaceAll(RegExp(r'\s+'), ' ').trim();
+  if (clean.length <= max) return clean;
+  final cut = clean.substring(0, max + 1);
+  final space = cut.lastIndexOf(' ');
+  return (space > 0 ? cut.substring(0, space) : clean.substring(0, max))
+      .trimRight();
 }

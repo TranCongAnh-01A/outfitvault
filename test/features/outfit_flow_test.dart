@@ -24,12 +24,13 @@ void main() {
 
       // Picker opens right away; create a new product from a link only.
       expect(find.text('Chọn món đồ'), findsOneWidget);
-      await tester.tap(find.text('Món mới'));
+      await tester.tap(find.text('Tạo món đồ mới'));
       await tester.pumpAndSettle();
       await tester.enterText(
         find.widgetWithText(TextField, 'Link mua'),
         'https://www.shopee.vn/ao-khoac',
       );
+      await tester.pump();
       await tester.tap(find.widgetWithText(FilledButton, 'Lưu'));
       await settleReal(tester);
 
@@ -53,6 +54,7 @@ void main() {
       find.widgetWithText(TextField, 'Link mua'),
       'javascript:alert(1)',
     );
+    await tester.pump();
     await tester.tap(find.widgetWithText(FilledButton, 'Lưu'));
     await tester.pumpAndSettle();
     expect(find.textContaining('http://'), findsOneWidget);

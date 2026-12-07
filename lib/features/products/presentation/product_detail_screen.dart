@@ -7,6 +7,7 @@ import '../../../app/theme/app_colors.dart';
 import '../../../core/utils/link_actions.dart';
 import '../../../core/utils/money.dart';
 import '../../../core/utils/url_utils.dart';
+import '../../../core/utils/vnd_input_formatter.dart';
 import '../../../core/widgets/empty_state.dart';
 import '../../../core/widgets/feedback.dart';
 import '../../../core/widgets/media_image.dart';
@@ -63,6 +64,75 @@ class _RenameDialogState extends State<_RenameDialog> {
   );
 }
 
+/// Outfits using a product (UX2-11).
+final _outfitsUsingProvider = StreamProvider.autoDispose
+    .family<List<({String id, String title, String? coverMediaId})>, String>(
+      (ref, id) => ref.watch(outfitRepositoryProvider).watchUsingProduct(id),
+    );
+
+/// Asks what was paid (UX2-12). Returns null when cancelled, and
+/// `(vnd: null)` when the field was cleared.
+Future<({int? vnd})?> _askPaidPrice(BuildContext context, int? current) {
+  return showDialog<({int? vnd})>(
+    context: context,
+    builder: (_) => _PaidPriceDialog(initial: current),
+  );
+}
+
+class _PaidPriceDialog extends StatefulWidget {
+  const _PaidPriceDialog({this.initial});
+  final int? initial;
+
+  @override
+  State<_PaidPriceDialog> createState() => _PaidPriceDialogState();
+}
+
+class _PaidPriceDialogState extends State<_PaidPriceDialog> {
+  late final _c = TextEditingController(
+    text: groupVndDigits(widget.initial?.toString() ?? ''),
+  );
+  String? _error;
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    final v = parseVnd(_c.text);
+    if (v == -1) {
+      setState(() => _error = priceErrorText);
+      return;
+    }
+    Navigator.pop(context, (vnd: v));
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: const Text('Giá đã mua'),
+    content: TextField(
+      controller: _c,
+      autofocus: true,
+      keyboardType: TextInputType.number,
+      inputFormatters: const [VndInputFormatter()],
+      decoration: InputDecoration(
+        labelText: 'Số tiền đã trả (đ)',
+        helperText: 'Để trống nếu không nhớ.',
+        errorText: _error,
+      ),
+      onSubmitted: (_) => _submit(),
+    ),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.pop(context),
+        child: const Text('Hủy'),
+      ),
+      FilledButton(onPressed: _submit, child: const Text('Lưu')),
+    ],
+  );
+}
+
 class ProductDetailScreen extends ConsumerWidget {
   const ProductDetailScreen({super.key, required this.productId});
 
@@ -88,6 +158,8 @@ class ProductDetailScreen extends ConsumerWidget {
     final p = item.product;
     final theme = Theme.of(context);
     final host = item.url == null ? null : parseHttpUrl(item.url!);
+    final usedIn =
+        ref.watch(_outfitsUsingProvider(productId)).valueOrNull ?? const [];
     return Scaffold(
       appBar: AppBar(
         title: Text(p.title, overflow: TextOverflow.ellipsis),
@@ -112,13 +184,21 @@ class ProductDetailScreen extends ConsumerWidget {
                   );
                 case 'delete':
                   final n = item.outfitCount;
+                  // UX2-11: name the outfits that lose this item.
+                  final names = usedIn.take(3).map((o) => '“${o.title}”');
+                  final more = usedIn.length > 3
+                      ? ' và ${usedIn.length - 3} bộ khác'
+                      : '';
                   final ok = await confirm(
                     context,
                     title: 'Xóa món đồ “${p.title}”?',
                     message: n > 0
-                        ? 'Món này đang dùng trong $n bộ đồ. Xóa xong, các vị trí đó sẽ để trống để bạn chọn lại.'
+                        ? 'Món này đang dùng trong $n bộ đồ'
+                              '${names.isEmpty ? '' : ': ${names.join(', ')}$more'}. '
+                              'Xóa xong, các vị trí đó sẽ để trống để bạn chọn lại.'
                         : 'Món này sẽ bị xóa khỏi thư viện.',
                     action: 'Xóa',
+                    destructive: true,
                   );
                   if (ok && context.mounted) {
                     await guarded(context, () => repo.delete(productId));
@@ -199,16 +279,6 @@ class ProductDetailScreen extends ConsumerWidget {
             formatVnd(p.referencePriceVnd),
             style: theme.textTheme.titleMedium,
           ),
-          if (p.purchasePriceVnd != null || p.purchaseStatus != 'wishlist')
-            Padding(
-              padding: const EdgeInsets.only(top: Space.xs),
-              child: Text(
-                p.purchasePriceVnd == null
-                    ? 'Giá đã mua: chưa nhập'
-                    : 'Giá đã mua: ${formatVnd(p.purchasePriceVnd)}',
-                style: theme.textTheme.bodyMedium,
-              ),
-            ),
           if (p.isArchived)
             Padding(
               padding: const EdgeInsets.only(top: Space.s),
@@ -231,6 +301,30 @@ class ProductDetailScreen extends ConsumerWidget {
               () => repo.setPurchaseStatus(productId, s.first),
             ),
           ),
+          // Below the status buttons, so they never move when the line
+          // appears (UX2-12); tapping it edits the price in place.
+          if (p.purchasePriceVnd != null || p.purchaseStatus != 'wishlist')
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text(
+                p.purchasePriceVnd == null
+                    ? 'Giá đã mua: chưa nhập'
+                    : 'Giá đã mua: ${formatVnd(p.purchasePriceVnd)}',
+              ),
+              subtitle: p.purchasePriceVnd == null
+                  ? const Text('Chạm để nhập số tiền đã trả')
+                  : null,
+              trailing: const Icon(Icons.edit_outlined, size: 18),
+              onTap: () async {
+                final r = await _askPaidPrice(context, p.purchasePriceVnd);
+                if (r != null && context.mounted) {
+                  await guarded(
+                    context,
+                    () => repo.setPurchasePrice(productId, r.vnd),
+                  );
+                }
+              },
+            ),
           const SizedBox(height: Space.l),
           if (host == null) ...[
             Text('Chưa thêm liên kết', style: theme.textTheme.bodyMedium),
@@ -265,6 +359,29 @@ class ProductDetailScreen extends ConsumerWidget {
                 : 'Đang dùng trong ${item.outfitCount} bộ đồ',
             style: theme.textTheme.bodyMedium,
           ),
+          // UX2-11: which outfits, one tap away.
+          for (final o in usedIn)
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: SizedBox(
+                width: 48,
+                height: 48,
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(8),
+                  child: MediaThumb(
+                    mediaId: o.coverMediaId,
+                    placeholderIcon: Icons.checkroom_outlined,
+                  ),
+                ),
+              ),
+              title: Text(
+                o.title,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+              ),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => context.push('/outfits/${o.id}'),
+            ),
           if (p.notes != null) ...[
             const SizedBox(height: Space.l),
             Text(p.notes!),

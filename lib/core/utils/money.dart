@@ -20,3 +20,21 @@ int? parseVnd(String input) {
   final v = int.tryParse(digits);
   return (v == null || v < 0) ? -1 : v;
 }
+
+/// Error under a price field (UX2-13: "số không âm" was unclear).
+const priceErrorText = 'Chỉ nhập số, ví dụ 1500000';
+
+/// Groups thousands while typing a price (`1500000` → `1.500.000`, UX2-13)
+/// so a missing or extra zero is easy to see. Keeps only digits; the cursor
+/// stays after the same digit.
+String groupVndDigits(String input) {
+  final digits = input.replaceAll(RegExp(r'[^0-9]'), '');
+  if (digits.isEmpty) return '';
+  final trimmed = digits.replaceFirst(RegExp(r'^0+(?=\d)'), '');
+  final out = StringBuffer();
+  for (var i = 0; i < trimmed.length; i++) {
+    if (i > 0 && (trimmed.length - i) % 3 == 0) out.write('.');
+    out.write(trimmed[i]);
+  }
+  return out.toString();
+}
