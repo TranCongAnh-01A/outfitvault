@@ -322,6 +322,14 @@ ORDER BY s.position''',
     return id;
   }
 
+  /// Renames a position (UX2-20); a blank name keeps the default.
+  Future<void> renameSlot(String slotId, String label) =>
+      (db.update(db.outfitSlots)..where((t) => t.id.equals(slotId))).write(
+        OutfitSlotsCompanion(
+          label: Value(label.trim().isEmpty ? 'Món đồ' : label.trim()),
+        ),
+      );
+
   Future<void> deleteSlot(String slotId) =>
       (db.delete(db.outfitSlots)..where((t) => t.id.equals(slotId))).go();
 

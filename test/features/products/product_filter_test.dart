@@ -8,6 +8,7 @@ ProductListItem item(
   String status = 'wishlist',
   bool archived = false,
   int? price,
+  int? paid,
   String? category,
   String title = 'x',
 }) => ProductListItem(
@@ -19,6 +20,7 @@ ProductListItem item(
     purchaseStatus: status,
     isArchived: archived,
     referencePriceVnd: price,
+    purchasePriceVnd: paid,
     createdAt: 1,
     updatedAt: 1,
   ),
@@ -99,5 +101,32 @@ void main() {
     final t = wishlistTotal(list);
     expect(t.sumVnd, 100000);
     expect(t.unknownCount, 1);
+  });
+
+  test('UX2-05: tổng Đã đặt riêng, lọc "Đã đặt" không còn 0đ', () {
+    final list = [
+      item('a', price: 100000),
+      item('b', status: 'ordered', price: 980000),
+      item('c', status: 'ordered', price: 159000),
+      item('d', status: 'ordered'),
+    ];
+    final t = orderedTotal(list);
+    expect(t.sumVnd, 1139000);
+    expect(t.unknownCount, 1);
+    expect(wishlistTotal(list).sumVnd, 100000);
+  });
+
+  test('UX2-16: sắp xếp theo giá, món chưa có giá ở cuối', () {
+    final list = [
+      item('a', price: 300),
+      item('b'),
+      item('c', price: 100),
+      item('d', status: 'owned', price: 999, paid: 200),
+    ];
+    List<String> ids(ProductSort s) =>
+        sortProducts(list, s).map((e) => e.product.id).toList();
+    expect(ids(ProductSort.recent), ['a', 'b', 'c', 'd']);
+    expect(ids(ProductSort.priceAsc), ['c', 'd', 'a', 'b']);
+    expect(ids(ProductSort.priceDesc), ['a', 'd', 'c', 'b']);
   });
 }

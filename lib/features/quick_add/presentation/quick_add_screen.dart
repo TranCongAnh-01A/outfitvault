@@ -11,6 +11,7 @@ import '../../../app/theme/app_colors.dart';
 import '../../../core/widgets/image_adjust_screen.dart';
 import '../../../core/platform/share_bridge.dart';
 import '../../../core/utils/money.dart';
+import '../../../core/utils/vnd_input_formatter.dart';
 import '../../../core/utils/suggest_product_name.dart';
 import '../../../core/utils/url_utils.dart';
 import '../../../core/widgets/discard_guard.dart';
@@ -42,6 +43,7 @@ class _QuickAddScreenState extends ConsumerState<QuickAddScreen> {
   String? _slotId;
   String? _urlError;
   String? _priceError;
+  String? _slotError;
   var _saving = false;
   var _initialUrl = '';
 
@@ -78,8 +80,25 @@ class _QuickAddScreenState extends ConsumerState<QuickAddScreen> {
     if (mounted &&
         _outfitId == null &&
         outfits.any((o) => o.outfit.id == last)) {
-      setState(() => _outfitId = last);
+      await _chooseOutfit(last);
     }
+  }
+
+  /// UX2-04: choosing an outfit preselects its first empty position, so
+  /// "Gắn vào bộ đồ" never silently means "not attached".
+  Future<void> _chooseOutfit(String? id) async {
+    setState(() {
+      _outfitId = id;
+      _slotId = null;
+      _slotError = null;
+    });
+    if (id == null) return;
+    final detail = await ref.read(outfitDetailProvider(id).future);
+    if (!mounted || _outfitId != id || _slotId != null || detail == null) {
+      return;
+    }
+    final empty = detail.slots.where((s) => !s.hasProduct);
+    if (empty.isNotEmpty) setState(() => _slotId = empty.first.slotId);
   }
 
   @override
@@ -112,9 +131,12 @@ class _QuickAddScreenState extends ConsumerState<QuickAddScreen> {
       _urlError = urlText.isNotEmpty && !isValidHttpUrl(urlText)
           ? 'Link phải bắt đầu bằng http:// hoặc https://'
           : null;
-      _priceError = price == -1 ? 'Giá phải là số không âm' : null;
+      _priceError = price == -1 ? priceErrorText : null;
+      _slotError = _needsSlot ? 'Chọn vị trí để gắn món vào bộ đồ' : null;
     });
-    if (_urlError != null || _priceError != null) return;
+    if (_urlError != null || _priceError != null || _slotError != null) {
+      return;
+    }
     if (_imagePath == null && urlText.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Hãy dán link mua hoặc chọn ảnh.')),
@@ -125,6 +147,8 @@ class _QuickAddScreenState extends ConsumerState<QuickAddScreen> {
     final messenger = ScaffoldMessenger.of(context);
     final router = GoRouter.of(context);
     final service = ref.read(quickAddServiceProvider);
+    final attachedTo = _slotId == null ? null : _outfitTitle(_outfitId);
+    final outfitId = _outfitId;
     final result = await guarded(
       context,
       () => service.save(
@@ -149,16 +173,40 @@ class _QuickAddScreenState extends ConsumerState<QuickAddScreen> {
       );
     } else {
       router.pop();
+      final productId = result.productId;
       messenger.showSnackBar(
         SnackBar(
           content: Text(
-            _slotId == null
-                ? 'Đã lưu vào thư viện.'
-                : 'Đã lưu và gắn vào bộ đồ.',
+            attachedTo == null
+                ? 'Đã lưu vào thư viện, chưa gắn vào bộ đồ nào.'
+                : 'Đã lưu và gắn vào “$attachedTo”.',
+          ),
+          action: SnackBarAction(
+            label: 'Xem',
+            onPressed: () => router.push<void>(
+              attachedTo == null
+                  ? '/products/$productId'
+                  : '/outfits/$outfitId',
+            ),
           ),
         ),
       );
     }
+  }
+
+  /// An outfit with positions is chosen but none of them is (UX2-04).
+  bool get _needsSlot {
+    if (_outfitId == null || _slotId != null) return false;
+    final detail = ref.read(outfitDetailProvider(_outfitId!)).valueOrNull;
+    return detail != null && detail.slots.isNotEmpty;
+  }
+
+  String? _outfitTitle(String? id) {
+    final all = ref.read(outfitListProvider).valueOrNull ?? const [];
+    for (final o in all) {
+      if (o.outfit.id == id) return o.outfit.title;
+    }
+    return null;
   }
 
   @override
@@ -267,9 +315,12 @@ class _QuickAddScreenState extends ConsumerState<QuickAddScreen> {
                     controller: _price,
                     enabled: !_saving,
                     keyboardType: TextInputType.number,
+                    inputFormatters: const [VndInputFormatter()],
                     decoration: InputDecoration(
-                      labelText: 'Giá tham khảo (đ, không bắt buộc)',
+                      labelText: 'Giá (không bắt buộc)',
+                      helperText: 'Giá tham khảo, đơn vị đồng',
                       errorText: _priceError,
+                      errorMaxLines: 2,
                     ),
                   ),
                   const SizedBox(height: Space.m),
@@ -318,12 +369,7 @@ class _QuickAddScreenState extends ConsumerState<QuickAddScreen> {
                           ),
                         ),
                     ],
-                    onChanged: _saving
-                        ? null
-                        : (v) => setState(() {
-                            _outfitId = v;
-                            _slotId = null;
-                          }),
+                    onChanged: _saving ? null : _chooseOutfit,
                   ),
                   if (_outfitId != null) ...[
                     const SizedBox(height: Space.m),
@@ -333,16 +379,23 @@ class _QuickAddScreenState extends ConsumerState<QuickAddScreen> {
                           ? _slotId
                           : null,
                       isExpanded: true,
-                      decoration: const InputDecoration(
+                      decoration: InputDecoration(
                         labelText: 'Vị trí trong bộ đồ',
+                        errorText: _slotError,
+                        helperText: slots.isEmpty
+                            ? 'Bộ đồ chưa có vị trí: món sẽ chỉ lưu vào thư '
+                                  'viện. Thêm vị trí ở màn chi tiết bộ đồ.'
+                            : null,
+                        helperMaxLines: 3,
+                        errorMaxLines: 2,
                       ),
                       items: [
                         DropdownMenuItem(
                           value: null,
                           child: Text(
                             slots.isEmpty
-                                ? 'Bộ đồ chưa có vị trí nào (lưu riêng)'
-                                : 'Chưa chọn vị trí (lưu riêng)',
+                                ? 'Chưa có vị trí (chỉ lưu vào thư viện)'
+                                : 'Chọn vị trí…',
                           ),
                         ),
                         for (final s in slots)
@@ -358,7 +411,10 @@ class _QuickAddScreenState extends ConsumerState<QuickAddScreen> {
                       ],
                       onChanged: _saving
                           ? null
-                          : (v) => setState(() => _slotId = v),
+                          : (v) => setState(() {
+                              _slotId = v;
+                              _slotError = null;
+                            }),
                     ),
                   ],
                 ],

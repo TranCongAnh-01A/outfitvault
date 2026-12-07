@@ -142,4 +142,42 @@ void main() {
       expect(await t.runAsync(() => f.count('outfit_slots')), before! + 1);
     }, seed: _seed);
   });
+
+  appTest('UX2-06: xóa vị trí đang có món phải xác nhận', (t, f) async {
+    await _openOutfit(t);
+    final before = await t.runAsync(() => f.count('outfit_slots'));
+    await t.tap(find.byTooltip('Tùy chọn').first);
+    await t.pumpAndSettle();
+    await t.tap(find.text('Xóa vị trí'));
+    await t.pumpAndSettle();
+    expect(find.text('Xóa vị trí “Áo”?'), findsOneWidget);
+    expect(find.textContaining('vẫn còn trong thư viện'), findsOneWidget);
+    await t.tap(find.text('Hủy'));
+    await settleReal(t);
+    expect(await t.runAsync(() => f.count('outfit_slots')), before);
+
+    await t.tap(find.byTooltip('Tùy chọn').first);
+    await t.pumpAndSettle();
+    await t.tap(find.text('Xóa vị trí'));
+    await t.pumpAndSettle();
+    await t.tap(find.widgetWithText(FilledButton, 'Xóa vị trí'));
+    await settleReal(t);
+    expect(await t.runAsync(() => f.count('outfit_slots')), before! - 1);
+    expect(await t.runAsync(() => f.count('products')), 2);
+  }, seed: _seed);
+
+  appTest('UX2-20: đổi tên vị trí', (t, f) async {
+    await _openOutfit(t);
+    await t.tap(find.byTooltip('Tùy chọn').first);
+    await t.pumpAndSettle();
+    await t.tap(find.text('Đổi tên vị trí'));
+    await t.pumpAndSettle();
+    await t.enterText(find.byType(TextField), 'Áo ngoài');
+    await t.tap(find.widgetWithText(FilledButton, 'Lưu'));
+    await settleReal(
+      t,
+      until: () => find.text('Áo ngoài').evaluate().isNotEmpty,
+    );
+    expect(find.text('Áo ngoài'), findsOneWidget);
+  }, seed: _seed);
 }

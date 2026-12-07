@@ -30,6 +30,7 @@ void main() {
         find.widgetWithText(TextField, 'Link mua'),
         'https://www.shopee.vn/ao-khoac',
       );
+      await tester.pump();
       await tester.tap(find.widgetWithText(FilledButton, 'Lưu'));
       await settleReal(tester);
 
@@ -53,6 +54,7 @@ void main() {
       find.widgetWithText(TextField, 'Link mua'),
       'javascript:alert(1)',
     );
+    await tester.pump();
     await tester.tap(find.widgetWithText(FilledButton, 'Lưu'));
     await tester.pumpAndSettle();
     expect(find.textContaining('http://'), findsOneWidget);

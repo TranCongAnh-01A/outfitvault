@@ -8,6 +8,7 @@ import '../../../app/providers.dart';
 import '../../../app/theme/app_colors.dart';
 import '../../../core/widgets/image_adjust_screen.dart';
 import '../../../core/utils/money.dart';
+import '../../../core/utils/vnd_input_formatter.dart';
 import '../../../core/utils/url_utils.dart';
 import '../../../core/widgets/discard_guard.dart';
 import '../../../core/widgets/feedback.dart';
@@ -100,6 +101,9 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
     if (path != null && mounted) setState(() => _imagePath = path);
   }
 
+  bool get _missingImageAndLink =>
+      !_isEdit && _imagePath == null && _url.text.trim().isEmpty;
+
   Future<void> _save() async {
     final urlText = _url.text.trim();
     final price = parseVnd(_price.text);
@@ -108,8 +112,8 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
       _urlError = urlText.isNotEmpty && !isValidHttpUrl(urlText)
           ? 'Link phải bắt đầu bằng http:// hoặc https://'
           : null;
-      _priceError = price == -1 ? 'Giá phải là số không âm' : null;
-      _paidError = paid == -1 ? 'Giá đã mua phải là số không âm' : null;
+      _priceError = price == -1 ? priceErrorText : null;
+      _paidError = paid == -1 ? priceErrorText : null;
     });
     if (_urlError != null || _priceError != null || _paidError != null) return;
     if (!_isEdit && _imagePath == null && urlText.isEmpty) {
@@ -168,8 +172,8 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
       final p = existing.product;
       _title.text = p.title;
       _url.text = existing.url ?? '';
-      _price.text = p.referencePriceVnd?.toString() ?? '';
-      _purchase.text = p.purchasePriceVnd?.toString() ?? '';
+      _price.text = groupVndDigits(p.referencePriceVnd?.toString() ?? '');
+      _purchase.text = groupVndDigits(p.purchasePriceVnd?.toString() ?? '');
       _notes.text = p.notes ?? '';
       _categoryId = p.categoryId;
       _initial = _values;
@@ -182,7 +186,14 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
       image = MediaThumb(mediaId: existing!.mediaId, fit: BoxFit.contain);
     } else {
       image = const Center(
-        child: Icon(Icons.add_photo_alternate_outlined, size: 40),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.add_photo_alternate_outlined, size: 40),
+            SizedBox(height: Space.s),
+            Text('Chọn ảnh'),
+          ],
+        ),
       );
     }
     return DiscardGuard(
@@ -242,9 +253,11 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
                   TextField(
                     controller: _price,
                     keyboardType: TextInputType.number,
+                    inputFormatters: const [VndInputFormatter()],
                     decoration: InputDecoration(
                       labelText: 'Giá tham khảo (đ)',
                       errorText: _priceError,
+                      errorMaxLines: 2,
                     ),
                   ),
                   const SizedBox(height: Space.m),
@@ -272,10 +285,13 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
                       TextField(
                         controller: _purchase,
                         keyboardType: TextInputType.number,
+                        inputFormatters: const [VndInputFormatter()],
                         decoration: InputDecoration(
                           labelText: 'Giá đã mua (đ)',
                           helperText:
                               'Số tiền bạn đã trả. Không thay giá tham khảo; tổng dự kiến vẫn dùng giá tham khảo.',
+                          helperMaxLines: 3,
+                          errorMaxLines: 2,
                           errorText: _paidError,
                         ),
                       ),
@@ -290,7 +306,15 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
                 ],
               ),
             ),
-            SaveBar(saving: _saving, onPressed: _save),
+            SaveBar(
+              saving: _saving,
+              // UX2-18: say up front what a new item needs, instead of a
+              // message that covers the Save button.
+              hint: _missingImageAndLink
+                  ? 'Chọn ảnh hoặc dán link mua để lưu món đồ.'
+                  : null,
+              onPressed: _missingImageAndLink ? null : _save,
+            ),
           ],
         ),
       ),

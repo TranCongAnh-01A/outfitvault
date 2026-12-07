@@ -514,7 +514,28 @@ class _SlotTile extends ConsumerWidget {
                   context,
                   () => repo.moveSlot(outfitId, slot.slotId, 1),
                 );
+              case 'rename':
+                final name = await _askSlotName(context, slot.label);
+                if (name != null && context.mounted) {
+                  await guarded(
+                    context,
+                    () => repo.renameSlot(slot.slotId, name),
+                  );
+                }
               case 'delete':
+                // UX2-06: a position with an item asks first.
+                if (slot.hasProduct) {
+                  final ok = await confirm(
+                    context,
+                    title: 'Xóa vị trí “${slot.label}”?',
+                    message:
+                        'Món “${slot.productTitle ?? ''}” chỉ được bỏ khỏi bộ đồ '
+                        'này, vẫn còn trong thư viện.',
+                    action: 'Xóa vị trí',
+                    destructive: true,
+                  );
+                  if (!ok || !context.mounted) return;
+                }
                 await guarded(context, () => repo.deleteSlot(slot.slotId));
             }
           },
@@ -534,11 +555,19 @@ class _SlotTile extends ConsumerWidget {
                 slot.isRequired ? 'Đặt là không bắt buộc' : 'Đặt là bắt buộc',
               ),
             ),
+            const PopupMenuItem(value: 'rename', child: Text('Đổi tên vị trí')),
             if (!isFirst)
               const PopupMenuItem(value: 'up', child: Text('Chuyển lên')),
             if (!isLast)
               const PopupMenuItem(value: 'down', child: Text('Chuyển xuống')),
-            const PopupMenuItem(value: 'delete', child: Text('Xóa vị trí')),
+            const PopupMenuDivider(),
+            PopupMenuItem(
+              value: 'delete',
+              child: Text(
+                'Xóa vị trí',
+                style: TextStyle(color: Theme.of(context).colorScheme.error),
+              ),
+            ),
           ],
         ),
       ],
@@ -618,4 +647,33 @@ class StatusChip extends ConsumerWidget {
       ),
     );
   }
+}
+
+/// Asks for a new position name (UX2-20); null when cancelled.
+Future<String?> _askSlotName(BuildContext context, String current) {
+  final controller = TextEditingController(text: current);
+  return showDialog<String>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: const Text('Đổi tên vị trí'),
+      content: TextField(
+        controller: controller,
+        autofocus: true,
+        decoration: const InputDecoration(labelText: 'Tên vị trí'),
+        onSubmitted: (v) => Navigator.pop(ctx, v),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(ctx),
+          child: const Text('Hủy'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.pop(ctx, controller.text),
+          child: const Text('Lưu'),
+        ),
+      ],
+    ),
+  );
+  // The controller is left to GC: disposing it here would race the
+  // dialog's exit animation, which still reads it.
 }

@@ -40,6 +40,7 @@ class _ProductCollectionViewState extends ConsumerState<ProductCollectionView> {
   int _statusIndex = 0;
   String? _categoryId;
   PriceFilter _price = PriceFilter.any;
+  ProductSort _sort = ProductSort.recent;
   bool _showHidden = false;
 
   @override
@@ -64,19 +65,23 @@ class _ProductCollectionViewState extends ConsumerState<ProductCollectionView> {
             message: widget.emptyMessage,
           );
         }
-        final items = filterProducts(
-          all,
-          ProductFilter(
-            statuses: statuses,
-            categoryId: _categoryId,
-            price: _price,
-            includeArchived: _showHidden,
+        final items = sortProducts(
+          filterProducts(
+            all,
+            ProductFilter(
+              statuses: statuses,
+              categoryId: _categoryId,
+              price: _price,
+              includeArchived: _showHidden,
+            ),
           ),
+          _sort,
         );
+        final singleStatus = widget.statusOptions.length == 1;
         return Column(
           children: [
             _filters(categories),
-            if (widget.showTotal) _total(items),
+            _summary(items),
             Expanded(
               child: items.isEmpty
                   ? const EmptyState(
@@ -87,7 +92,8 @@ class _ProductCollectionViewState extends ConsumerState<ProductCollectionView> {
                   : ListView.builder(
                       padding: const EdgeInsets.only(bottom: Space.xxl),
                       itemCount: items.length,
-                      itemBuilder: (_, i) => _Tile(item: items[i]),
+                      itemBuilder: (_, i) =>
+                          _Tile(item: items[i], showStatus: !singleStatus),
                     ),
             ),
           ],
@@ -96,18 +102,30 @@ class _ProductCollectionViewState extends ConsumerState<ProductCollectionView> {
     );
   }
 
-  Widget _total(List<ProductListItem> items) {
-    final t = wishlistTotal(items);
-    final scope = _showHidden ? 'gồm cả món đã ẩn' : 'không gồm món đã ẩn';
-    final unknown = t.unknownCount > 0
-        ? ' · ${t.unknownCount} món chưa có giá'
-        : '';
+  /// "N món" and, on the wishlist tab, the sums of what is listed: the
+  /// line follows the filter, so "Đã đặt" shows its own total (UX2-05) and
+  /// the Đã có tab gets a count (UX2-17).
+  Widget _summary(List<ProductListItem> items) {
+    String money(({int sumVnd, int unknownCount}) t) =>
+        formatVnd(t.sumVnd) +
+        (t.unknownCount > 0 ? ' (${t.unknownCount} món chưa có giá)' : '');
+    final parts = <String>['${items.length} món'];
+    if (widget.showTotal) {
+      final statuses = items.map((e) => e.product.purchaseStatus).toSet();
+      if (statuses.contains('wishlist')) {
+        parts.add('Còn muốn mua: ${money(wishlistTotal(items))}');
+      }
+      if (statuses.contains('ordered')) {
+        parts.add('Đã đặt: ${money(orderedTotal(items))}');
+      }
+    }
+    if (_showHidden) parts.add('gồm cả món đã ẩn');
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: Space.l),
       child: Align(
         alignment: Alignment.centerLeft,
         child: Text(
-          'Còn muốn mua: ${formatVnd(t.sumVnd)} ($scope)$unknown',
+          parts.join(' · '),
           style: Theme.of(context).textTheme.bodySmall,
         ),
       ),
@@ -146,13 +164,10 @@ class _ProductCollectionViewState extends ConsumerState<ProductCollectionView> {
                 for (final c in categories)
                   PopupMenuItem<String?>(value: c.id, child: Text(c.name)),
               ],
-              child: Chip(
-                label: Text(
-                  _categoryId == null
-                      ? 'Danh mục'
-                      : categories.firstWhere((c) => c.id == _categoryId).name,
-                ),
-                avatar: const Icon(Icons.expand_more, size: 18),
+              child: _FixedChip(
+                label: _categoryId == null
+                    ? 'Danh mục'
+                    : categories.firstWhere((c) => c.id == _categoryId).name,
               ),
             ),
             PopupMenuButton<PriceFilter>(
@@ -172,13 +187,38 @@ class _ProductCollectionViewState extends ConsumerState<ProductCollectionView> {
                   child: Text('Chưa có giá'),
                 ),
               ],
-              child: Chip(
-                label: Text(switch (_price) {
-                  PriceFilter.any => 'Giá',
+              child: _FixedChip(
+                label: switch (_price) {
+                  PriceFilter.any => 'Có giá?',
                   PriceFilter.known => 'Đã biết giá',
                   PriceFilter.unknown => 'Chưa có giá',
-                }),
-                avatar: const Icon(Icons.expand_more, size: 18),
+                },
+              ),
+            ),
+            PopupMenuButton<ProductSort>(
+              tooltip: 'Sắp xếp',
+              onSelected: (v) => setState(() => _sort = v),
+              itemBuilder: (_) => const [
+                PopupMenuItem(
+                  value: ProductSort.recent,
+                  child: Text('Mới cập nhật trước'),
+                ),
+                PopupMenuItem(
+                  value: ProductSort.priceAsc,
+                  child: Text('Giá thấp đến cao'),
+                ),
+                PopupMenuItem(
+                  value: ProductSort.priceDesc,
+                  child: Text('Giá cao đến thấp'),
+                ),
+              ],
+              child: _FixedChip(
+                label: switch (_sort) {
+                  ProductSort.recent => 'Sắp xếp',
+                  ProductSort.priceAsc => 'Giá tăng dần',
+                  ProductSort.priceDesc => 'Giá giảm dần',
+                },
+                icon: Icons.sort,
               ),
             ),
             FilterChip(
@@ -193,10 +233,36 @@ class _ProductCollectionViewState extends ConsumerState<ProductCollectionView> {
   }
 }
 
+/// A menu chip whose width does not change with its label, so picking a
+/// category does not move the chips after it under the finger (UX2-16).
+class _FixedChip extends StatelessWidget {
+  const _FixedChip({required this.label, this.icon = Icons.expand_more});
+
+  final String label;
+  final IconData icon;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: 132,
+      child: Chip(
+        avatar: Icon(icon, size: 18),
+        label: SizedBox(
+          width: double.infinity,
+          child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
+        ),
+      ),
+    );
+  }
+}
+
 class _Tile extends StatelessWidget {
-  const _Tile({required this.item});
+  const _Tile({required this.item, this.showStatus = true});
 
   final ProductListItem item;
+
+  /// Off on the Đã có tab, where every row has the same status (UX2-17).
+  final bool showStatus;
 
   @override
   Widget build(BuildContext context) {
@@ -206,9 +272,15 @@ class _Tile extends StatelessWidget {
       'owned' => 'Đã có',
       _ => 'Muốn mua',
     };
+    final price = displayPriceVnd(item);
     final parts = [
-      status,
-      if (p.purchaseStatus != 'owned') formatVnd(p.referencePriceVnd),
+      if (showStatus) status,
+      if (p.purchaseStatus != 'owned')
+        formatVnd(price)
+      else if (price != null)
+        p.purchasePriceVnd != null
+            ? 'Đã mua ${formatVnd(price)}'
+            : formatVnd(price),
       if (p.isArchived) 'Đã ẩn',
       if (item.outfitCount > 0) '${item.outfitCount} bộ đồ',
     ];
