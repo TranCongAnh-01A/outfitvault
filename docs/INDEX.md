@@ -52,6 +52,12 @@
 | `log_20261207_uxfix2.md` | 2026-12-07 | Nhật ký phiên sửa UX vòng 2 | [./log/log_20261207_uxfix2.md](./log/log_20261207_uxfix2.md) |
 | `outfitvault_ux_review3_20261207.md` | 2026-12-07 | Báo cáo UX vòng 3 (bản release, dữ liệu thật Shopee): vòng 2 đạt 21/22, 18 vấn đề mới (ảnh không đưa vào git) | [./review/outfitvault_ux_review3_20261207.md](./review/outfitvault_ux_review3_20261207.md) |
 | `log_20261207_ux3.md` | 2026-12-07 | Nhật ký phiên UX vòng 3 | [./log/log_20261207_ux3.md](./log/log_20261207_ux3.md) |
+| `outfitvault_ux_fix3_20261207.md` | 2026-12-07 | Kết quả sửa UX vòng 3 (17/18 + UX2-21; UX3-11 chờ quyết) | [./review/outfitvault_ux_fix3_20261207.md](./review/outfitvault_ux_fix3_20261207.md) |
+| `log_20261207_uxfix3.md` | 2026-12-07 | Nhật ký phiên sửa UX vòng 3 | [./log/log_20261207_uxfix3.md](./log/log_20261207_uxfix3.md) |
+| `outfitvault_ux_review4_20261207.md` | 2026-12-07 | Báo cáo UX vòng 4 (dữ liệu thật): vòng 3 đạt 17/18, 13 vấn đề mới (ảnh không đưa vào git) | [./review/outfitvault_ux_review4_20261207.md](./review/outfitvault_ux_review4_20261207.md) |
+| `log_20261207_ux4.md` | 2026-12-07 | Nhật ký phiên UX vòng 4 | [./log/log_20261207_ux4.md](./log/log_20261207_ux4.md) |
+| `outfitvault_ux_fix4_20261207.md` | 2026-12-07 | Kết quả sửa UX vòng 4 (UX4-01..11, 13; UX4-12 chờ máy thật), có thử tay | [./review/outfitvault_ux_fix4_20261207.md](./review/outfitvault_ux_fix4_20261207.md) |
+| `log_20261207_uxfix4.md` | 2026-12-07 | Nhật ký sửa UX vòng 4 | [./log/log_20261207_uxfix4.md](./log/log_20261207_uxfix4.md) |
 
 ## 4. Cấu trúc Thư mục Tổng quan
 > 💡 **Quy hoạch tài liệu:** mỗi loại tài liệu có thư mục riêng (xem `WORKING_RULES.md` mục 1.1).
@@ -77,8 +83,11 @@ docs/
 │   ├── log_20261207_phienE.md
 │   ├── log_20261207_ux2.md
 │   ├── log_20261207_ux3.md
+│   ├── log_20261207_ux4.md
 │   ├── log_20261207_uxfix.md
 │   ├── log_20261207_uxfix2.md
+│   ├── log_20261207_uxfix3.md
+│   ├── log_20261207_uxfix4.md
 │   ├── screens_phienB/
 │   ├── screens_phienC/
 │   └── TEMPLATE_log_YYYYMMDD.md
@@ -95,9 +104,12 @@ docs/
 │   ├── outfitvault_mvp_review_20261207.md
 │   ├── outfitvault_ux_fix_20261207.md
 │   ├── outfitvault_ux_fix2_20261207.md
+│   ├── outfitvault_ux_fix3_20261207.md
+│   ├── outfitvault_ux_fix4_20261207.md
 │   ├── outfitvault_ux_review_20261207.md
 │   ├── outfitvault_ux_review2_20261207.md
 │   ├── outfitvault_ux_review3_20261207.md
+│   ├── outfitvault_ux_review4_20261207.md
 │   ├── screens_phienE/
 │   ├── screens_ux/
 │   ├── screens_ux2/
