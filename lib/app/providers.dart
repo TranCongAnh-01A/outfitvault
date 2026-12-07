@@ -1,10 +1,12 @@
 import 'dart:io';
 
 import 'package:drift/drift.dart' show OrderingTerm;
+import 'package:flutter/widgets.dart' show BuildContext;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/database/app_database.dart';
 import '../core/utils/photo_picker.dart';
+import '../core/widgets/image_adjust_screen.dart';
 import '../features/outfits/data/outfit_repository.dart';
 import '../features/products/data/product_repository.dart';
 import '../features/search/data/search_repository.dart';
@@ -20,6 +22,12 @@ final servicesProvider = Provider<AppServices>(
 final appNoticeProvider = StateProvider<String?>((ref) => null);
 
 final photoPickerProvider = Provider<PhotoPicker>((ref) => SystemPhotoPicker());
+
+/// Lets the user move and resize a picked picture; replaced in tests.
+final imageAdjusterProvider =
+    Provider<Future<String?> Function(BuildContext, String, double)>(
+      (ref) => showImageAdjust,
+    );
 
 final outfitRepositoryProvider = Provider<OutfitRepository>((ref) {
   final s = ref.watch(servicesProvider);

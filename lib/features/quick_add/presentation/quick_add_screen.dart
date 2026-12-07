@@ -8,6 +8,7 @@ import 'package:uuid/uuid.dart';
 
 import '../../../app/providers.dart';
 import '../../../app/theme/app_colors.dart';
+import '../../../core/widgets/image_adjust_screen.dart';
 import '../../../core/platform/share_bridge.dart';
 import '../../../core/utils/money.dart';
 import '../../../core/utils/suggest_product_name.dart';
@@ -90,9 +91,15 @@ class _QuickAddScreenState extends ConsumerState<QuickAddScreen> {
   }
 
   Future<void> _pickImage() async {
-    final path = await guarded(
+    final picked = await guarded(
       context,
       () => ref.read(photoPickerProvider).pickImage(),
+    );
+    if (picked == null || !mounted) return;
+    final path = await ref.read(imageAdjusterProvider)(
+      context,
+      picked,
+      productImageAspect,
     );
     if (path != null && mounted) setState(() => _imagePath = path);
   }

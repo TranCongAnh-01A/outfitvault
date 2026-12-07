@@ -148,7 +148,7 @@ class ProductDetailScreen extends ConsumerWidget {
                 height: 280,
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(16),
-                  child: MediaThumb(mediaId: item.mediaId),
+                  child: MediaThumb(mediaId: item.mediaId, fit: BoxFit.contain),
                 ),
               ),
             )

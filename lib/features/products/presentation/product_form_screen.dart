@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../app/providers.dart';
 import '../../../app/theme/app_colors.dart';
+import '../../../core/widgets/image_adjust_screen.dart';
 import '../../../core/utils/money.dart';
 import '../../../core/utils/url_utils.dart';
 import '../../../core/widgets/discard_guard.dart';
@@ -86,9 +87,15 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
   }
 
   Future<void> _pick() async {
-    final path = await guarded(
+    final picked = await guarded(
       context,
       () => ref.read(photoPickerProvider).pickImage(),
+    );
+    if (picked == null || !mounted) return;
+    final path = await ref.read(imageAdjusterProvider)(
+      context,
+      picked,
+      productImageAspect,
     );
     if (path != null && mounted) setState(() => _imagePath = path);
   }
@@ -170,9 +177,9 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
     }
     final Widget image;
     if (_imagePath != null) {
-      image = Image.file(File(_imagePath!), fit: BoxFit.cover);
+      image = Image.file(File(_imagePath!), fit: BoxFit.contain);
     } else if (existing?.mediaId != null) {
-      image = MediaThumb(mediaId: existing!.mediaId);
+      image = MediaThumb(mediaId: existing!.mediaId, fit: BoxFit.contain);
     } else {
       image = const Center(
         child: Icon(Icons.add_photo_alternate_outlined, size: 40),

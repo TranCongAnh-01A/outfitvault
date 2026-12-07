@@ -1,0 +1,138 @@
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:image/image.dart' as img;
+import 'package:outfitvault/core/utils/image_framing.dart';
+import 'package:outfitvault/core/widgets/image_adjust_screen.dart';
+import 'package:path/path.dart' as p;
+
+img.Image _red(int w, int h) {
+  final image = img.Image(width: w, height: h);
+  img.fill(image, color: img.ColorRgb8(200, 0, 0));
+  return image;
+}
+
+bool _isRed(img.Image im, int x, int y) {
+  final px = im.getPixel(x, y);
+  return px.r > 150 && px.g < 80 && px.b < 80;
+}
+
+bool _isWhite(img.Image im, int x, int y) {
+  final px = im.getPixel(x, y);
+  return px.r > 230 && px.g > 230 && px.b > 230;
+}
+
+void main() {
+  group('Framing', () {
+    test('fit keeps the whole picture and pads the rest white', () {
+      final out = renderFraming(_red(1000, 1000), const Framing(), 3 / 4);
+      expect(out.width / out.height, closeTo(3 / 4, 0.01));
+      expect(_isRed(out, out.width ~/ 2, out.height ~/ 2), isTrue);
+      expect(_isRed(out, 2, out.height ~/ 2), isTrue);
+      expect(_isWhite(out, out.width ~/ 2, 2), isTrue);
+    });
+
+    test('fill zoom covers the frame', () {
+      final zoom = Framing.fillZoom(1, 3 / 4);
+      final out = renderFraming(_red(1000, 1000), Framing(zoom: zoom), 3 / 4);
+      for (final (x, y) in [(2, 2), (out.width - 3, out.height - 3)]) {
+        expect(_isRed(out, x, y), isTrue);
+      }
+    });
+
+    test('shrinking and moving puts the picture where asked', () {
+      final out = renderFraming(
+        _red(800, 800),
+        const Framing(zoom: 0.5, dx: 0.25, dy: -0.25),
+        1,
+      );
+      final w = out.width;
+      expect(_isRed(out, w * 3 ~/ 4, w ~/ 4), isTrue);
+      expect(_isWhite(out, w ~/ 4, w * 3 ~/ 4), isTrue);
+    });
+
+    test('output stays between the minimum and maximum size', () {
+      final tiny = renderFraming(_red(80, 60), const Framing(), 1);
+      expect(tiny.width, 600);
+      final huge = renderFraming(_red(5000, 4000), const Framing(), 3 / 4);
+      expect(huge.height, lessThanOrEqualTo(2048));
+    });
+
+    test('clamped keeps zoom in range and the picture reachable', () {
+      final f = const Framing(zoom: 99, dx: 3, dy: -3).clamped(1, 1);
+      expect(f.zoom, 5);
+      expect(f.dx, 0.5);
+      expect(f.dy, -0.5);
+      expect(const Framing(zoom: 0.01).clamped(1, 1).zoom, Framing.minZoom);
+    });
+
+    test('writes a new file and leaves the source alone', () async {
+      final dir = Directory.systemTemp.createTempSync('framing');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      final source = File(p.join(dir.path, 'a.png'))
+        ..writeAsBytesSync(img.encodePng(_red(300, 200)));
+      final before = source.readAsBytesSync();
+      final path = await writeFramedImage(
+        sourcePath: source.path,
+        framing: const Framing(),
+        frameAspect: 1,
+        outputDir: dir,
+      );
+      expect(path, isNot(source.path));
+      final out = img.decodeJpg(File(path!).readAsBytesSync())!;
+      expect(out.width, out.height);
+      expect(source.readAsBytesSync(), before);
+
+      final bad = File(p.join(dir.path, 'bad.jpg'))..writeAsStringSync('x');
+      expect(
+        await writeFramedImage(
+          sourcePath: bad.path,
+          framing: const Framing(),
+          frameAspect: 1,
+          outputDir: dir,
+        ),
+        isNull,
+      );
+    });
+  });
+
+  testWidgets('adjust screen: keep original returns the source path', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    final dir = Directory.systemTemp.createTempSync('framing_ui');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final source = File(p.join(dir.path, 'a.png'))
+      ..writeAsBytesSync(img.encodePng(_red(300, 200)));
+
+    String? result;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) => TextButton(
+            onPressed: () async =>
+                result = await showImageAdjust(context, source.path, 1),
+            child: const Text('open'),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('open'));
+    for (var i = 0; i < 20; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 50)),
+      );
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(find.byType(Slider), findsOneWidget);
+    await tester.tap(find.text('Lấp đầy khung'));
+    await tester.pump();
+    expect(tester.widget<Slider>(find.byType(Slider)).value, greaterThan(0));
+    await tester.tap(find.text('Giữ nguyên ảnh gốc'));
+    await tester.pumpAndSettle();
+    expect(result, source.path);
+  });
+}
