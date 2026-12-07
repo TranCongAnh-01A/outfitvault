@@ -45,3 +45,27 @@ bool matchesSearch(String text, List<String> tokens) {
   final joined = words.replaceAll(' ', '');
   return tokens.every((t) => words.contains(t) || joined.contains(t));
 }
+
+/// True when every token starts a word of [text] ("be" starts "Be" in "Áo
+/// be", not "bomber"). Used to list such matches first (UX2-14); looser
+/// matches from [matchesSearch] still show, after them.
+bool matchesAtWordStart(String text, List<String> tokens) {
+  if (tokens.isEmpty) return false;
+  final words = normalizeSearchKey(
+    text,
+  ).replaceAll(_nonWord, ' ').split(' ').where((w) => w.isNotEmpty);
+  return tokens.every((t) => words.any((w) => w.startsWith(t)));
+}
+
+/// [items] with word-start matches first; order is otherwise kept.
+List<T> rankByWordStart<T>(
+  List<T> items,
+  String Function(T) text,
+  List<String> tokens,
+) {
+  final first = <T>[], rest = <T>[];
+  for (final e in items) {
+    (matchesAtWordStart(text(e), tokens) ? first : rest).add(e);
+  }
+  return [...first, ...rest];
+}

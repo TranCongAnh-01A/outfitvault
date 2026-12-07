@@ -23,6 +23,12 @@ import '../domain/url_extraction.dart';
 /// Quick Add form (spec 4.6, 5.6). Opened from a share ([share] set) or by
 /// hand (null: empty form, link pasted by the user). Nothing is written until
 /// the user presses Save.
+/// A product already saved with this link (UX2-19), or null.
+final _sameLinkProvider = FutureProvider.autoDispose
+    .family<({String id, String title})?, String>(
+      (ref, url) => ref.watch(productRepositoryProvider).findByUrl(url),
+    );
+
 class QuickAddScreen extends ConsumerStatefulWidget {
   const QuickAddScreen({super.key, this.share});
 
@@ -38,6 +44,9 @@ class _QuickAddScreenState extends ConsumerState<QuickAddScreen> {
   final _price = TextEditingController();
   late final String _draftId;
   late final List<Uri> _found;
+
+  /// Words shared with the link, offered as the name (UX2-19).
+  String? _sharedName;
   String? _imagePath;
   String? _outfitId;
   String? _slotId;
@@ -64,6 +73,9 @@ class _QuickAddScreenState extends ConsumerState<QuickAddScreen> {
         ? const []
         : extractHttpUrls(widget.share!.text);
     if (_found.isNotEmpty) _url.text = _found.first.toString();
+    _sharedName = widget.share == null
+        ? null
+        : sharedTextName(widget.share!.text);
     _initialUrl = _url.text.trim();
     for (final c in [_title, _price]) {
       c.addListener(() {
@@ -227,7 +239,11 @@ class _QuickAddScreenState extends ConsumerState<QuickAddScreen> {
       url: linkUri?.toString(),
       now: DateTime.now(),
     );
-    final slugName = linkUri == null ? null : nameFromUrlSlug(linkUri);
+    final slugName =
+        _sharedName ?? (linkUri == null ? null : nameFromUrlSlug(linkUri));
+    final sameLink = linkUri == null
+        ? null
+        : ref.watch(_sameLinkProvider(linkUri.toString())).valueOrNull;
     return DiscardGuard(
       dirty: _dirty,
       child: Scaffold(
@@ -238,6 +254,15 @@ class _QuickAddScreenState extends ConsumerState<QuickAddScreen> {
               child: ListView(
                 padding: const EdgeInsets.all(Space.l),
                 children: [
+                  if (widget.share != null && _found.isEmpty) ...[
+                    // UX2-19: say why the link field is empty.
+                    Text(
+                      'Không thấy link trong nội dung được chia sẻ. Bạn có '
+                      'thể dán link mua hoặc chọn ảnh.',
+                      style: Theme.of(context).textTheme.bodyMedium,
+                    ),
+                    const SizedBox(height: Space.m),
+                  ],
                   if (_found.length > 1) ...[
                     const Text(
                       'Tìm thấy nhiều link, chọn một. Các link còn lại sẽ không được '
@@ -285,6 +310,32 @@ class _QuickAddScreenState extends ConsumerState<QuickAddScreen> {
                           : 'Từ ${hostLabel(linkUri)}',
                     ),
                   ),
+                  if (sameLink != null && !_saving)
+                    Padding(
+                      padding: const EdgeInsets.only(top: Space.s),
+                      child: Row(
+                        children: [
+                          Icon(
+                            Icons.info_outline,
+                            size: 18,
+                            color: Theme.of(context).colorScheme.tertiary,
+                          ),
+                          const SizedBox(width: Space.s),
+                          Expanded(
+                            child: Text(
+                              'Link này đã có ở món “${sameLink.title}”.',
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                          TextButton(
+                            onPressed: () =>
+                                context.push('/products/${sameLink.id}'),
+                            child: const Text('Xem'),
+                          ),
+                        ],
+                      ),
+                    ),
                   const SizedBox(height: Space.m),
                   TextField(
                     controller: _title,
@@ -352,6 +403,8 @@ class _QuickAddScreenState extends ConsumerState<QuickAddScreen> {
                     key: ValueKey('outfit-$_outfitId'),
                     initialValue: _outfitId,
                     isExpanded: true,
+                    // Taller items at large text sizes (UX2-21).
+                    itemHeight: null,
                     decoration: const InputDecoration(
                       labelText: 'Gắn vào bộ đồ',
                     ),
@@ -379,6 +432,8 @@ class _QuickAddScreenState extends ConsumerState<QuickAddScreen> {
                           ? _slotId
                           : null,
                       isExpanded: true,
+                      // Taller items at large text sizes (UX2-21).
+                      itemHeight: null,
                       decoration: InputDecoration(
                         labelText: 'Vị trí trong bộ đồ',
                         errorText: _slotError,

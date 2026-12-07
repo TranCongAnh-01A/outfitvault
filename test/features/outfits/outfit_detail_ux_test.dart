@@ -104,7 +104,7 @@ void main() {
       await t.tap(find.widgetWithText(ActionChip, 'Quần'));
       await t.pumpAndSettle();
       expect(find.text('Chọn món đồ'), findsOneWidget);
-      await t.pageBack();
+      await t.tap(find.byType(BackButton));
       await settleReal(t);
       expect(await t.runAsync(() => f.count('outfit_slots')), before);
     }, seed: _seed);

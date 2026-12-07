@@ -227,6 +227,27 @@ FROM products p''';
     );
   }
 
+  /// A saved product with the same link (normalised), newest first; null
+  /// when none (UX2-19: warn before saving the same link twice).
+  Future<({String id, String title})?> findByUrl(String url) async {
+    final uri = parseHttpUrl(url.trim());
+    if (uri == null) return null;
+    final rows = await db
+        .customSelect(
+          'SELECT p.id, p.title FROM products p '
+          'JOIN product_links l ON l.product_id = p.id '
+          'WHERE l.normalized_url = ? ORDER BY p.updated_at DESC LIMIT 1',
+          variables: [Variable<String>(normalizeUrl(uri))],
+          readsFrom: {db.products, db.productLinks},
+        )
+        .get();
+    if (rows.isEmpty) return null;
+    return (
+      id: rows.first.read<String>('id'),
+      title: rows.first.read<String>('title'),
+    );
+  }
+
   /// Sets or clears what was paid (UX2-12: edited right on the detail).
   Future<void> setPurchasePrice(String id, int? vnd) =>
       (db.update(db.products)..where((t) => t.id.equals(id))).write(

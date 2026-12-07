@@ -91,61 +91,76 @@ class _OutfitsScreenState extends ConsumerState<OutfitsScreen> {
           final shown = _onlyFavorites
               ? items.where((e) => e.outfit.favorite).toList()
               : items;
-          return Column(
-            children: [
-              const BackupReminderBanner(),
-              Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: Space.l,
-                  vertical: Space.s,
-                ),
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: Wrap(
-                    spacing: Space.s,
-                    runSpacing: Space.xs,
-                    children: [
-                      ChoiceChip(
-                        label: const Text('Tất cả'),
-                        selected: !_onlyFavorites,
-                        onSelected: (_) =>
-                            setState(() => _onlyFavorites = false),
-                      ),
-                      ChoiceChip(
-                        label: const Text('Yêu thích'),
-                        selected: _onlyFavorites,
-                        onSelected: (_) =>
-                            setState(() => _onlyFavorites = true),
-                      ),
-                    ],
+          // One scroll view: the reminder and the chips scroll away with the
+          // grid instead of holding a quarter of the screen (UX2-15).
+          final theme = Theme.of(context);
+          final tileWidth =
+              (MediaQuery.sizeOf(context).width - 3 * Space.l) / 2;
+          // Two title lines at the user's text size (UX2-21).
+          final titleStyle = theme.textTheme.titleSmall!;
+          final titleHeight = MediaQuery.textScalerOf(
+            context,
+          ).scale(titleStyle.fontSize! * (titleStyle.height ?? 1.4) * 2 + 4);
+          return CustomScrollView(
+            slivers: [
+              const SliverToBoxAdapter(child: BackupReminderBanner()),
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: Space.l,
+                    vertical: Space.s,
+                  ),
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: Wrap(
+                      spacing: Space.s,
+                      runSpacing: Space.xs,
+                      children: [
+                        ChoiceChip(
+                          label: const Text('Tất cả'),
+                          selected: !_onlyFavorites,
+                          onSelected: (_) =>
+                              setState(() => _onlyFavorites = false),
+                        ),
+                        ChoiceChip(
+                          label: const Text('Yêu thích'),
+                          selected: _onlyFavorites,
+                          onSelected: (_) =>
+                              setState(() => _onlyFavorites = true),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),
-              Expanded(
-                child: shown.isEmpty
-                    ? const EmptyState(
-                        icon: Icons.favorite_border,
-                        title: 'Chưa có bộ đồ yêu thích',
-                        message: 'Chạm hình trái tim trong bộ đồ để đánh dấu.',
-                      )
-                    : GridView.builder(
-                        padding: const EdgeInsets.fromLTRB(
-                          Space.l,
-                          Space.s,
-                          Space.l,
-                          88,
-                        ),
-                        gridDelegate:
-                            const SliverGridDelegateWithFixedCrossAxisCount(
-                              crossAxisCount: 2,
-                              mainAxisSpacing: Space.l,
-                              crossAxisSpacing: Space.l,
-                              childAspectRatio: 0.72,
-                            ),
-                        itemCount: shown.length,
-                        itemBuilder: (_, i) => _OutfitCard(item: shown[i]),
-                      ),
-              ),
+              if (shown.isEmpty)
+                const SliverFillRemaining(
+                  hasScrollBody: false,
+                  child: EmptyState(
+                    icon: Icons.favorite_border,
+                    title: 'Chưa có bộ đồ yêu thích',
+                    message: 'Chạm hình trái tim trong bộ đồ để đánh dấu.',
+                  ),
+                )
+              else
+                SliverPadding(
+                  padding: const EdgeInsets.fromLTRB(
+                    Space.l,
+                    Space.s,
+                    Space.l,
+                    88,
+                  ),
+                  sliver: SliverGrid.builder(
+                    gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                      crossAxisCount: 2,
+                      mainAxisSpacing: Space.l,
+                      crossAxisSpacing: Space.l,
+                      mainAxisExtent: tileWidth * 1.3 + Space.s + titleHeight,
+                    ),
+                    itemCount: shown.length,
+                    itemBuilder: (_, i) => _OutfitCard(item: shown[i]),
+                  ),
+                ),
             ],
           );
         },
@@ -194,7 +209,7 @@ class _OutfitCard extends StatelessWidget {
           const SizedBox(height: Space.s),
           Text(
             item.outfit.title,
-            maxLines: 1,
+            maxLines: 2,
             overflow: TextOverflow.ellipsis,
             style: theme.textTheme.titleSmall,
           ),

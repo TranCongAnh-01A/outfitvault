@@ -123,4 +123,49 @@ void main() {
     shareBridge: _FakeShare(null),
     seed: (f) => seedOutfit(f, emptyShoes: false),
   );
+
+  appTest(
+    'UX2-19: báo link đã lưu, gợi ý tên từ chữ chia sẻ',
+    (tester, f) async {
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(Scaffold).first),
+      );
+      final bridge = container.read(shareBridgeProvider) as _FakeShare;
+      await bridge.warm(
+        const SharePayload(
+          draftId: 'draft-3',
+          text: 'Áo thun NASA https://shop.vn/ao-1',
+        ),
+      );
+      await settleReal(
+        tester,
+        until: () =>
+            find.textContaining('Link này đã có').evaluate().isNotEmpty,
+      );
+      expect(find.text('Link này đã có ở món “Áo cũ”.'), findsOneWidget);
+      expect(find.text('Dùng tên: Áo thun NASA'), findsOneWidget);
+    },
+    shareBridge: _FakeShare(null),
+    seed: (f) => f.products.create(title: 'Áo cũ', url: 'https://shop.vn/ao-1'),
+  );
+
+  appTest(
+    'UX2-19: chia sẻ chữ không có link thì giải thích',
+    (tester, f) async {
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(Scaffold).first),
+      );
+      final bridge = container.read(shareBridgeProvider) as _FakeShare;
+      await bridge.warm(
+        const SharePayload(draftId: 'draft-4', text: 'ao dep qua'),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.textContaining('Không thấy link trong nội dung được chia sẻ'),
+        findsOneWidget,
+      );
+      expect(find.text('Dùng tên: ao dep qua'), findsOneWidget);
+    },
+    shareBridge: _FakeShare(null),
+  );
 }

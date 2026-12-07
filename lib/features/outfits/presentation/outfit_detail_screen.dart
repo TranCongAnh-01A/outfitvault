@@ -61,6 +61,7 @@ class OutfitDetailScreen extends ConsumerWidget {
                   message:
                       'Các món đồ trong thư viện vẫn được giữ lại. Ảnh bộ đồ sẽ bị xóa khi không còn nơi nào dùng.',
                   action: 'Xóa',
+                  destructive: true,
                 );
                 if (ok && context.mounted) {
                   await guarded(context, () => repo.delete(outfitId));
