@@ -46,6 +46,8 @@
 | `outfitvault_ux_review_20261207.md` | 2026-12-07 | Báo cáo kiểm thử UX (tester khó tính): 18 vấn đề + 6 ảnh | [./review/outfitvault_ux_review_20261207.md](./review/outfitvault_ux_review_20261207.md) |
 | `outfitvault_ux_fix_20261207.md` | 2026-12-07 | Kết quả sửa 18 vấn đề UX, ảnh trước/sau | [./review/outfitvault_ux_fix_20261207.md](./review/outfitvault_ux_fix_20261207.md) |
 | `log_20261207_uxfix.md` | 2026-12-07 | Nhật ký phiên sửa UX | [./log/log_20261207_uxfix.md](./log/log_20261207_uxfix.md) |
+| `outfitvault_ux_review2_20261207.md` | 2026-12-07 | Báo cáo UX vòng 2 (bản release, dữ liệu mẫu): kiểm lại 18 mục, 21 vấn đề mới + 14 ảnh | [./review/outfitvault_ux_review2_20261207.md](./review/outfitvault_ux_review2_20261207.md) |
+| `log_20261207_ux2.md` | 2026-12-07 | Nhật ký phiên UX vòng 2 (kèm chức năng chỉnh ảnh) | [./log/log_20261207_ux2.md](./log/log_20261207_ux2.md) |
 
 ## 4. Cấu trúc Thư mục Tổng quan
 > 💡 **Quy hoạch tài liệu:** mỗi loại tài liệu có thư mục riêng (xem `WORKING_RULES.md` mục 1.1).
@@ -69,6 +71,7 @@ docs/
 │   ├── log_20261206_phienD.md
 │   ├── log_20261207_phienC.md
 │   ├── log_20261207_phienE.md
+│   ├── log_20261207_ux2.md
 │   ├── log_20261207_uxfix.md
 │   ├── screens_phienB/
 │   ├── screens_phienC/
@@ -86,8 +89,10 @@ docs/
 │   ├── outfitvault_mvp_review_20261207.md
 │   ├── outfitvault_ux_fix_20261207.md
 │   ├── outfitvault_ux_review_20261207.md
+│   ├── outfitvault_ux_review2_20261207.md
 │   ├── screens_phienE/
 │   ├── screens_ux/
+│   ├── screens_ux2/
 │   ├── screens_uxfix/
 │   └── TEMPLATE_review.md
 ├── spec/                   # Đặc tả do người dùng viết (Claude chỉ đọc)
