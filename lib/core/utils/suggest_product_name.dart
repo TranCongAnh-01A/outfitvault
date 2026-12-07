@@ -10,3 +10,40 @@ String suggestProductName({String? label, String? url, required DateTime now}) {
   if (uri != null) return '${hostLabel(uri)} – $date';
   return 'Món đồ – $date ${two(now.hour)}:${two(now.minute)}';
 }
+
+final _slugSplit = RegExp(r'[-_+.\s]+');
+final _digits = RegExp(r'^\d+$');
+final _letter = RegExp(r'\p{L}', unicode: true);
+
+/// A readable name from the last path segment of a shop link, offered to the
+/// user as a one-tap suggestion (UX-14): `.../ao-khoac-nam-i.123.456` ->
+/// `Ao khoac nam`. Null when the path has no words. The saved default name
+/// still follows spec 4.2 (hostname); this only fills the field on request.
+String? nameFromUrlSlug(Uri uri) {
+  final segments = uri.pathSegments.where((s) => s.trim().isNotEmpty);
+  if (segments.isEmpty) return null;
+  var last = segments.last;
+  try {
+    last = Uri.decodeComponent(last);
+  } on ArgumentError {
+    // keep the raw segment
+  }
+  last = last.replaceFirst(
+    RegExp(r'\.(html?|php|aspx?)$', caseSensitive: false),
+    '',
+  );
+  final words = <String>[];
+  for (final w in last.split(_slugSplit)) {
+    if (w.isEmpty || _digits.hasMatch(w)) continue;
+    // Shopee-style ids: `...-i.123.456` leaves a lone `i` before the digits.
+    if (w.length == 1 && w.toLowerCase() == 'i') continue;
+    if (!_letter.hasMatch(w)) continue;
+    words.add(w);
+  }
+  if (words.isEmpty) return null;
+  final letters = words.join().runes.length;
+  if (words.length < 2 && letters < 4) return null;
+  var text = words.join(' ').toLowerCase();
+  if (text.length > 60) text = text.substring(0, 60).trimRight();
+  return text[0].toUpperCase() + text.substring(1);
+}

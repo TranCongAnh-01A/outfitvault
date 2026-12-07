@@ -115,71 +115,79 @@ class _ProductCollectionViewState extends ConsumerState<ProductCollectionView> {
   }
 
   Widget _filters(List<Category> categories) {
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
+    // Wrap instead of a horizontal scroll: every filter stays visible and the
+    // row always starts at the left margin (UX-11).
+    return Padding(
       padding: const EdgeInsets.symmetric(
         horizontal: Space.l,
         vertical: Space.s,
       ),
-      child: Row(
-        children: [
-          if (widget.statusOptions.length > 1)
-            for (var i = 0; i < widget.statusOptions.length; i++) ...[
-              ChoiceChip(
-                label: Text(widget.statusOptions[i].label),
-                selected: _statusIndex == i,
-                onSelected: (_) => setState(() => _statusIndex = i),
+      child: Align(
+        alignment: Alignment.centerLeft,
+        child: Wrap(
+          spacing: Space.s,
+          runSpacing: Space.xs,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            if (widget.statusOptions.length > 1)
+              for (var i = 0; i < widget.statusOptions.length; i++) ...[
+                ChoiceChip(
+                  label: Text(widget.statusOptions[i].label),
+                  selected: _statusIndex == i,
+                  onSelected: (_) => setState(() => _statusIndex = i),
+                ),
+              ],
+            PopupMenuButton<String?>(
+              tooltip: 'Lọc danh mục',
+              onSelected: (v) =>
+                  setState(() => _categoryId = v == '' ? null : v),
+              itemBuilder: (_) => [
+                const PopupMenuItem(value: '', child: Text('Mọi danh mục')),
+                for (final c in categories)
+                  PopupMenuItem<String?>(value: c.id, child: Text(c.name)),
+              ],
+              child: Chip(
+                label: Text(
+                  _categoryId == null
+                      ? 'Danh mục'
+                      : categories.firstWhere((c) => c.id == _categoryId).name,
+                ),
+                avatar: const Icon(Icons.expand_more, size: 18),
               ),
-              const SizedBox(width: Space.s),
-            ],
-          PopupMenuButton<String?>(
-            tooltip: 'Lọc danh mục',
-            onSelected: (v) => setState(() => _categoryId = v == '' ? null : v),
-            itemBuilder: (_) => [
-              const PopupMenuItem(value: '', child: Text('Mọi danh mục')),
-              for (final c in categories)
-                PopupMenuItem<String?>(value: c.id, child: Text(c.name)),
-            ],
-            child: Chip(
-              label: Text(
-                _categoryId == null
-                    ? 'Danh mục'
-                    : categories.firstWhere((c) => c.id == _categoryId).name,
-              ),
-              avatar: const Icon(Icons.expand_more, size: 18),
             ),
-          ),
-          const SizedBox(width: Space.s),
-          PopupMenuButton<PriceFilter>(
-            tooltip: 'Lọc giá',
-            onSelected: (v) => setState(() => _price = v),
-            itemBuilder: (_) => const [
-              PopupMenuItem(value: PriceFilter.any, child: Text('Mọi mức giá')),
-              PopupMenuItem(
-                value: PriceFilter.known,
-                child: Text('Đã biết giá'),
+            PopupMenuButton<PriceFilter>(
+              tooltip: 'Lọc giá',
+              onSelected: (v) => setState(() => _price = v),
+              itemBuilder: (_) => const [
+                PopupMenuItem(
+                  value: PriceFilter.any,
+                  child: Text('Mọi mức giá'),
+                ),
+                PopupMenuItem(
+                  value: PriceFilter.known,
+                  child: Text('Đã biết giá'),
+                ),
+                PopupMenuItem(
+                  value: PriceFilter.unknown,
+                  child: Text('Chưa có giá'),
+                ),
+              ],
+              child: Chip(
+                label: Text(switch (_price) {
+                  PriceFilter.any => 'Giá',
+                  PriceFilter.known => 'Đã biết giá',
+                  PriceFilter.unknown => 'Chưa có giá',
+                }),
+                avatar: const Icon(Icons.expand_more, size: 18),
               ),
-              PopupMenuItem(
-                value: PriceFilter.unknown,
-                child: Text('Chưa có giá'),
-              ),
-            ],
-            child: Chip(
-              label: Text(switch (_price) {
-                PriceFilter.any => 'Giá',
-                PriceFilter.known => 'Đã biết giá',
-                PriceFilter.unknown => 'Chưa có giá',
-              }),
-              avatar: const Icon(Icons.expand_more, size: 18),
             ),
-          ),
-          const SizedBox(width: Space.s),
-          FilterChip(
-            label: const Text('Xem món đã ẩn'),
-            selected: _showHidden,
-            onSelected: (v) => setState(() => _showHidden = v),
-          ),
-        ],
+            FilterChip(
+              label: const Text('Xem món đã ẩn'),
+              selected: _showHidden,
+              onSelected: (v) => setState(() => _showHidden = v),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -210,7 +218,10 @@ class _Tile extends StatelessWidget {
         height: 56,
         child: ClipRRect(
           borderRadius: BorderRadius.circular(8),
-          child: MediaThumb(mediaId: item.mediaId, placeholderIcon: Icons.link),
+          child: MediaThumb(
+            mediaId: item.mediaId,
+            placeholderIcon: Icons.checkroom_outlined,
+          ),
         ),
       ),
       title: Text(p.title, maxLines: 1, overflow: TextOverflow.ellipsis),

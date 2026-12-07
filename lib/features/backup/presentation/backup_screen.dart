@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../app/theme/app_colors.dart';
+import '../../../core/utils/number_format.dart';
 import '../application/backup_providers.dart';
 import '../data/backup_service.dart';
 import '../data/export_marker.dart';
@@ -161,17 +162,29 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
             icon: const Icon(Icons.save_alt),
             label: const Text('Tạo & lưu file sao lưu'),
           ),
+          const _ActionHint(
+            'Nên dùng: lưu file ZIP vào Google Drive hoặc Tải xuống. Ứng dụng '
+            'ghi nhớ lần sao lưu này.',
+          ),
           const SizedBox(height: Space.m),
           OutlinedButton.icon(
             onPressed: _busy ? null : _share,
             icon: const Icon(Icons.share),
             label: const Text('Chia sẻ file sao lưu'),
           ),
+          const _ActionHint(
+            'Gửi file qua Zalo, Gmail… Ứng dụng không biết gửi xong chưa nên '
+            'không tính là đã sao lưu.',
+          ),
           const SizedBox(height: Space.m),
           OutlinedButton.icon(
             onPressed: _busy ? null : _restore,
             icon: const Icon(Icons.restore),
             label: const Text('Khôi phục từ file'),
+          ),
+          const _ActionHint(
+            'Mở một file sao lưu để xem trước. Chưa có gì bị thay đổi cho tới '
+            'khi bạn xác nhận.',
           ),
           if (_message != null) ...[
             const SizedBox(height: Space.l),
@@ -225,8 +238,10 @@ class _Summary extends StatelessWidget {
             ),
             const SizedBox(height: Space.s),
             Text(
-              '${overview.outfits} bộ đồ · ${overview.products} món · '
-              '${overview.images} ảnh (${formatBytes(overview.mediaBytes)})',
+              '${formatCount(overview.outfits)} bộ đồ · '
+              '${formatCount(overview.products)} món · '
+              '${formatCount(overview.images)} ảnh '
+              '(${formatBytes(overview.mediaBytes)})',
             ),
             const SizedBox(height: Space.s),
             Text(last),
@@ -249,6 +264,26 @@ class _Summary extends StatelessWidget {
   }
 }
 
+class _ActionHint extends StatelessWidget {
+  const _ActionHint(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(Space.xs, Space.xs, Space.xs, 0),
+      child: Text(
+        text,
+        style: theme.textTheme.bodySmall?.copyWith(
+          color: theme.colorScheme.onSurfaceVariant,
+        ),
+      ),
+    );
+  }
+}
+
 class _MessageCard extends StatelessWidget {
   const _MessageCard({required this.text, required this.isError});
 
@@ -265,9 +300,19 @@ class _MessageCard extends StatelessWidget {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Icon(isError ? Icons.error_outline : Icons.check_circle_outline),
+            Icon(
+              isError ? Icons.error_outline : Icons.check_circle_outline,
+              color: isError ? scheme.onErrorContainer : null,
+            ),
             const SizedBox(width: Space.s),
-            Expanded(child: Text(text)),
+            Expanded(
+              child: Text(
+                text,
+                style: TextStyle(
+                  color: isError ? scheme.onErrorContainer : null,
+                ),
+              ),
+            ),
           ],
         ),
       ),
@@ -280,10 +325,4 @@ String formatLocal(DateTime utc) {
   final t = utc.toLocal();
   String two(int v) => v.toString().padLeft(2, '0');
   return '${two(t.day)}/${two(t.month)}/${t.year} ${two(t.hour)}:${two(t.minute)}';
-}
-
-String formatBytes(int bytes) {
-  if (bytes < 1024) return '$bytes B';
-  if (bytes < 1024 * 1024) return '${(bytes / 1024).toStringAsFixed(0)} KB';
-  return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
 }

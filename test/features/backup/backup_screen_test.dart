@@ -27,8 +27,12 @@ class StubBackupService extends BackupService {
   Object? error;
   bool cancelled = false;
 
+  int overviewLoads = 0;
+
   @override
-  Future<BackupOverview> loadOverview() async => BackupOverview(
+  Future<BackupOverview> loadOverview() async => _overview(++overviewLoads);
+
+  BackupOverview _overview(int _) => BackupOverview(
     outfits: 1,
     products: 2,
     images: 3,

@@ -8,8 +8,10 @@ import '../../../app/providers.dart';
 import '../../../app/theme/app_colors.dart';
 import '../../../core/utils/money.dart';
 import '../../../core/utils/url_utils.dart';
+import '../../../core/widgets/discard_guard.dart';
 import '../../../core/widgets/feedback.dart';
 import '../../../core/widgets/media_image.dart';
+import '../../../core/widgets/save_bar.dart';
 
 /// Create (productId == null) or edit a product. Pops the product id.
 class ProductFormScreen extends ConsumerStatefulWidget {
@@ -35,8 +37,43 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
   String? _urlError;
   String? _priceError;
   String? _paidError;
+  var _initial = const <String?>['', '', '', '', '', null];
 
   bool get _isEdit => widget.productId != null;
+
+  List<String?> get _values => [
+    _title.text,
+    _url.text,
+    _price.text,
+    _purchase.text,
+    _notes.text,
+    _categoryId,
+  ];
+
+  bool get _dirty {
+    if (_saving || (_isEdit && !_loaded)) return false;
+    if (_imagePath != null) return true;
+    final now = _values;
+    for (var i = 0; i < now.length; i++) {
+      if (now[i] != _initial[i]) return true;
+    }
+    return false;
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    for (final c in [_title, _url, _price, _purchase, _notes]) {
+      c.addListener(_onEdit);
+    }
+  }
+
+  var _filling = false;
+
+  void _onEdit() {
+    // Filling the fields from the stored product happens during build.
+    if (mounted && !_filling) setState(() {});
+  }
 
   @override
   void dispose() {
@@ -120,6 +157,7 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
         : null;
     if (existing != null && !_loaded) {
       _loaded = true;
+      _filling = true;
       final p = existing.product;
       _title.text = p.title;
       _url.text = existing.url ?? '';
@@ -127,6 +165,8 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
       _purchase.text = p.purchasePriceVnd?.toString() ?? '';
       _notes.text = p.notes ?? '';
       _categoryId = p.categoryId;
+      _initial = _values;
+      _filling = false;
     }
     final Widget image;
     if (_imagePath != null) {
@@ -138,112 +178,114 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
         child: Icon(Icons.add_photo_alternate_outlined, size: 40),
       );
     }
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(_isEdit ? 'Sửa món đồ' : 'Thêm món đồ'),
-        actions: [
-          TextButton(
-            onPressed: _saving ? null : _save,
-            child: const Text('Lưu'),
-          ),
-        ],
-      ),
-      body: ListView(
-        padding: const EdgeInsets.all(Space.l),
-        children: [
-          Align(
-            alignment: Alignment.centerLeft,
-            child: SizedBox(
-              width: 140,
-              height: 180,
-              child: InkWell(
-                onTap: _saving ? null : _pick,
-                borderRadius: BorderRadius.circular(16),
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(16),
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      border: Border.all(
-                        color: Theme.of(context).colorScheme.outline,
+    return DiscardGuard(
+      dirty: _dirty,
+      child: Scaffold(
+        appBar: AppBar(title: Text(_isEdit ? 'Sửa món đồ' : 'Thêm món đồ')),
+        body: Column(
+          children: [
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.all(Space.l),
+                children: [
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: SizedBox(
+                      width: 140,
+                      height: 180,
+                      child: InkWell(
+                        onTap: _saving ? null : _pick,
+                        borderRadius: BorderRadius.circular(16),
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(16),
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              border: Border.all(
+                                color: Theme.of(context).colorScheme.outline,
+                              ),
+                              borderRadius: BorderRadius.circular(16),
+                            ),
+                            child: image,
+                          ),
+                        ),
                       ),
-                      borderRadius: BorderRadius.circular(16),
                     ),
-                    child: image,
                   ),
-                ),
+                  const SizedBox(height: Space.l),
+                  TextField(
+                    controller: _url,
+                    keyboardType: TextInputType.url,
+                    decoration: InputDecoration(
+                      labelText: 'Link mua',
+                      hintText: 'Dán link sản phẩm',
+                      errorText: _urlError,
+                    ),
+                  ),
+                  const SizedBox(height: Space.m),
+                  TextField(
+                    controller: _title,
+                    decoration: InputDecoration(
+                      labelText: 'Tên (không bắt buộc)',
+                      helperText: _isEdit
+                          ? null
+                          : 'Để trống thì app tự đặt tên gợi ý.',
+                    ),
+                  ),
+                  const SizedBox(height: Space.m),
+                  TextField(
+                    controller: _price,
+                    keyboardType: TextInputType.number,
+                    decoration: InputDecoration(
+                      labelText: 'Giá tham khảo (đ)',
+                      errorText: _priceError,
+                    ),
+                  ),
+                  const SizedBox(height: Space.m),
+                  DropdownButtonFormField<String?>(
+                    initialValue: categories.any((c) => c.id == _categoryId)
+                        ? _categoryId
+                        : null,
+                    decoration: const InputDecoration(labelText: 'Danh mục'),
+                    items: [
+                      const DropdownMenuItem(
+                        value: null,
+                        child: Text('Chưa chọn'),
+                      ),
+                      for (final c in categories)
+                        DropdownMenuItem(value: c.id, child: Text(c.name)),
+                    ],
+                    onChanged: (v) => setState(() => _categoryId = v),
+                  ),
+                  const SizedBox(height: Space.m),
+                  ExpansionTile(
+                    tilePadding: EdgeInsets.zero,
+                    initiallyExpanded: _purchase.text.isNotEmpty,
+                    title: const Text('Thông tin bổ sung'),
+                    children: [
+                      TextField(
+                        controller: _purchase,
+                        keyboardType: TextInputType.number,
+                        decoration: InputDecoration(
+                          labelText: 'Giá đã mua (đ)',
+                          helperText:
+                              'Số tiền bạn đã trả. Không thay giá tham khảo; tổng dự kiến vẫn dùng giá tham khảo.',
+                          errorText: _paidError,
+                        ),
+                      ),
+                      const SizedBox(height: Space.m),
+                    ],
+                  ),
+                  TextField(
+                    controller: _notes,
+                    maxLines: 3,
+                    decoration: const InputDecoration(labelText: 'Ghi chú'),
+                  ),
+                ],
               ),
             ),
-          ),
-          const SizedBox(height: Space.l),
-          TextField(
-            controller: _url,
-            keyboardType: TextInputType.url,
-            decoration: InputDecoration(
-              labelText: 'Link mua',
-              hintText: 'Dán link sản phẩm',
-              errorText: _urlError,
-            ),
-          ),
-          const SizedBox(height: Space.m),
-          TextField(
-            controller: _title,
-            decoration: InputDecoration(
-              labelText: 'Tên (không bắt buộc)',
-              helperText: _isEdit ? null : 'Để trống thì app tự đặt tên gợi ý.',
-            ),
-          ),
-          const SizedBox(height: Space.m),
-          TextField(
-            controller: _price,
-            keyboardType: TextInputType.number,
-            decoration: InputDecoration(
-              labelText: 'Giá tham khảo (đ)',
-              errorText: _priceError,
-            ),
-          ),
-          const SizedBox(height: Space.m),
-          DropdownButtonFormField<String?>(
-            initialValue: categories.any((c) => c.id == _categoryId)
-                ? _categoryId
-                : null,
-            decoration: const InputDecoration(labelText: 'Danh mục'),
-            items: [
-              const DropdownMenuItem(value: null, child: Text('Chưa chọn')),
-              for (final c in categories)
-                DropdownMenuItem(value: c.id, child: Text(c.name)),
-            ],
-            onChanged: (v) => setState(() => _categoryId = v),
-          ),
-          const SizedBox(height: Space.m),
-          ExpansionTile(
-            tilePadding: EdgeInsets.zero,
-            initiallyExpanded: _purchase.text.isNotEmpty,
-            title: const Text('Thông tin bổ sung'),
-            children: [
-              TextField(
-                controller: _purchase,
-                keyboardType: TextInputType.number,
-                decoration: InputDecoration(
-                  labelText: 'Giá đã mua (đ)',
-                  helperText:
-                      'Số tiền bạn đã trả. Không thay giá tham khảo; tổng dự kiến vẫn dùng giá tham khảo.',
-                  errorText: _paidError,
-                ),
-              ),
-              const SizedBox(height: Space.m),
-            ],
-          ),
-          TextField(
-            controller: _notes,
-            maxLines: 3,
-            decoration: const InputDecoration(labelText: 'Ghi chú'),
-          ),
-          const SizedBox(height: Space.xl),
-          FilledButton(
-            onPressed: _saving ? null : _save,
-            child: Text(_saving ? 'Đang lưu...' : 'Lưu'),
-          ),
-        ],
+            SaveBar(saving: _saving, onPressed: _save),
+          ],
+        ),
       ),
     );
   }

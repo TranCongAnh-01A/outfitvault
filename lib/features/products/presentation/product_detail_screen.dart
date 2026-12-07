@@ -114,7 +114,7 @@ class ProductDetailScreen extends ConsumerWidget {
                   final n = item.outfitCount;
                   final ok = await confirm(
                     context,
-                    title: 'Xóa món đồ?',
+                    title: 'Xóa món đồ “${p.title}”?',
                     message: n > 0
                         ? 'Món này đang dùng trong $n bộ đồ. Xóa xong, các vị trí đó sẽ để trống để bạn chọn lại.'
                         : 'Món này sẽ bị xóa khỏi thư viện.',
@@ -141,26 +141,46 @@ class ProductDetailScreen extends ConsumerWidget {
       body: ListView(
         padding: const EdgeInsets.all(Space.l),
         children: [
-          GestureDetector(
-            onTap: item.mediaId == null
-                ? null
-                : () => openImageViewer(context, item.mediaId!),
-            child: SizedBox(
-              height: 280,
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(16),
-                child: MediaThumb(
-                  mediaId: item.mediaId,
-                  placeholderIcon: Icons.link,
+          if (item.mediaId != null)
+            GestureDetector(
+              onTap: () => openImageViewer(context, item.mediaId!),
+              child: SizedBox(
+                height: 280,
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(16),
+                  child: MediaThumb(mediaId: item.mediaId),
                 ),
               ),
-            ),
-          ),
-          if (item.mediaId == null)
-            TextButton.icon(
-              onPressed: () => context.push('/products/$productId/edit'),
-              icon: const Icon(Icons.add_photo_alternate_outlined),
-              label: const Text('Thêm ảnh'),
+            )
+          else
+            // Compact, clearly an action rather than a failed image (UX-12).
+            InkWell(
+              borderRadius: BorderRadius.circular(16),
+              onTap: () => context.push('/products/$productId/edit'),
+              child: Container(
+                height: 120,
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: theme.colorScheme.outline),
+                ),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(
+                      Icons.add_photo_alternate_outlined,
+                      size: 36,
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                    const SizedBox(height: Space.s),
+                    Text(
+                      'Chưa có ảnh – chạm để thêm',
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             ),
           const SizedBox(height: Space.l),
           InkWell(

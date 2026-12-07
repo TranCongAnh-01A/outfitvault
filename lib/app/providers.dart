@@ -76,9 +76,10 @@ final searchRepositoryProvider = Provider<SearchRepository>((ref) {
   );
 });
 
-final searchResultsProvider = FutureProvider.autoDispose
+/// Live: re-runs when outfits/products change (UX-06).
+final searchResultsProvider = StreamProvider.autoDispose
     .family<SearchResults, String>(
-      (ref, query) => ref.watch(searchRepositoryProvider).search(query),
+      (ref, query) => ref.watch(searchRepositoryProvider).watch(query),
     );
 
 /// All products including hidden ones; screens apply their own filters.

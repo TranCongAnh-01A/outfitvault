@@ -29,6 +29,7 @@ void appTest(
   Map<String, Object> prefs = const {},
   List<String> pickedImages = const [],
   ShareBridge? shareBridge,
+  Future<void> Function(Fixture f)? seed,
 }) {
   testWidgets(name, (tester) async {
     tester.view.physicalSize = const Size(1080, 2400);
@@ -36,6 +37,9 @@ void appTest(
     addTearDown(tester.view.reset);
     final f = (await tester.runAsync(Fixture.create))!;
     addTearDown(() => tester.runAsync(f.dispose));
+    // Data written before the app starts watching the database (writes from
+    // `runAsync` while the app holds drift's lock in FakeAsync never finish).
+    if (seed != null) await tester.runAsync(() => seed(f));
     SharedPreferences.setMockInitialValues(prefs);
     final sp = (await tester.runAsync(SharedPreferences.getInstance))!;
     final picker = FakePhotoPicker([...pickedImages.map((_) => f.newImage())]);

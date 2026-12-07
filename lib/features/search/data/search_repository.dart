@@ -10,17 +10,42 @@ class SearchResults {
   bool get isEmpty => outfits.isEmpty && products.isEmpty;
 }
 
-/// Accent-insensitive search (spec 7.5). Matching is done on normalised
-/// strings in Dart; user input never reaches SQL text.
+/// Accent-insensitive search (spec 7.5). Matching is done in Dart on text
+/// normalised at query time (every word of the query, any order, UX-07); user
+/// input never reaches SQL text. The stored `search_key` is not relied on, so
+/// rows whose key was written by an older rule still match.
 class SearchRepository {
   SearchRepository({required this.db, required this.products});
 
   final AppDatabase db;
   final ProductRepository products;
 
+  /// Results that refresh whenever outfits or products change, so a row
+  /// deleted from a result screen disappears when the user comes back (UX-06).
+  Stream<SearchResults> watch(String query) {
+    if (searchTokens(query).isEmpty) {
+      return Stream.value(const SearchResults());
+    }
+    return db
+        .customSelect(
+          'SELECT 1',
+          readsFrom: {
+            db.outfits,
+            db.outfitImages,
+            db.outfitSlots,
+            db.slotOptions,
+            db.products,
+            db.productImages,
+            db.productLinks,
+          },
+        )
+        .watch()
+        .asyncMap((_) => search(query));
+  }
+
   Future<SearchResults> search(String query) async {
-    final key = normalizeSearchKey(query);
-    if (key.isEmpty) return const SearchResults();
+    final tokens = searchTokens(query);
+    if (tokens.isEmpty) return const SearchResults();
 
     // Outfits: title, notes, or the name of a product placed in a slot.
     final rows = await db
@@ -29,7 +54,7 @@ class SearchRepository {
 SELECT o.*,
   (SELECT oi.media_id FROM outfit_images oi WHERE oi.outfit_id = o.id
      ORDER BY oi.position LIMIT 1) AS cover,
-  (SELECT group_concat(p.search_key, ' | ') FROM outfit_slots s
+  (SELECT group_concat(p.title, ' | ') FROM outfit_slots s
      JOIN slot_options so ON so.slot_id = s.id
      JOIN products p ON p.id = so.product_id
      WHERE s.outfit_id = o.id) AS related
@@ -47,11 +72,11 @@ FROM outfits o ORDER BY o.created_at DESC''',
     for (final r in rows) {
       final o = db.outfits.map(r.data);
       final haystack = [
-        o.searchKey,
-        normalizeSearchKey(o.notes ?? ''),
+        o.title,
+        o.notes ?? '',
         r.readNullable<String>('related') ?? '',
       ].join(' | ');
-      if (haystack.contains(key)) {
+      if (matchesSearch(haystack, tokens)) {
         outfits.add(
           OutfitListItem(
             outfit: o,
@@ -65,12 +90,13 @@ FROM outfits o ORDER BY o.created_at DESC''',
     final found = all.where((e) {
       final p = e.product;
       final hay = [
-        p.searchKey,
-        normalizeSearchKey(
-          [p.brand, p.shopName, p.notes, p.color].whereType<String>().join(' '),
-        ),
-      ].join(' | ');
-      return hay.contains(key);
+        p.title,
+        p.brand,
+        p.shopName,
+        p.notes,
+        p.color,
+      ].whereType<String>().join(' | ');
+      return matchesSearch(hay, tokens);
     }).toList();
     return SearchResults(outfits: outfits, products: found);
   }

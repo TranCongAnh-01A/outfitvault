@@ -9,6 +9,7 @@ import '../../../app/providers.dart';
 import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/theme_controller.dart';
 import '../../../core/database/app_database.dart';
+import '../../../core/utils/number_format.dart';
 import '../../../core/widgets/feedback.dart';
 
 class _DataStats {
@@ -47,12 +48,6 @@ final _statsProvider = FutureProvider.autoDispose<_DataStats>((ref) async {
   );
 });
 
-String formatBytes(int bytes) {
-  if (bytes < 1024) return '$bytes B';
-  if (bytes < 1024 * 1024) return '${(bytes / 1024).toStringAsFixed(0)} KB';
-  return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
-}
-
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
 
@@ -83,9 +78,12 @@ class SettingsScreen extends ConsumerWidget {
           Text('Dữ liệu', style: theme.textTheme.titleMedium),
           const SizedBox(height: Space.s),
           if (stats != null) ...[
-            Text('${stats.outfits} bộ đồ · ${stats.products} món'),
+            Text(
+              '${formatCount(stats.outfits)} bộ đồ · '
+              '${formatCount(stats.products)} món',
+            ),
             Text('Ảnh đã lưu: ${formatBytes(stats.mediaBytes)}'),
-            Text('Ảnh thu nhỏ tạm: ${formatBytes(stats.cacheBytes)}'),
+            Text('Bộ nhớ đệm ảnh: ${formatBytes(stats.cacheBytes)}'),
           ],
           const SizedBox(height: Space.s),
           ListTile(
@@ -98,8 +96,11 @@ class SettingsScreen extends ConsumerWidget {
           ListTile(
             contentPadding: EdgeInsets.zero,
             leading: const Icon(Icons.cleaning_services_outlined),
-            title: const Text('Dọn ảnh thu nhỏ tạm'),
-            subtitle: const Text('Ảnh gốc và dữ liệu không bị ảnh hưởng.'),
+            title: const Text('Dọn bộ nhớ đệm ảnh'),
+            subtitle: const Text(
+              'Giải phóng dung lượng. Ảnh của bạn và dữ liệu không bị ảnh '
+              'hưởng; ảnh xem trước sẽ được tạo lại khi cần.',
+            ),
             onTap: () async {
               await guarded(
                 context,
@@ -109,7 +110,7 @@ class SettingsScreen extends ConsumerWidget {
               ref.invalidate(thumbnailProvider);
               if (context.mounted) {
                 ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Đã dọn ảnh thu nhỏ tạm.')),
+                  const SnackBar(content: Text('Đã dọn bộ nhớ đệm ảnh.')),
                 );
               }
             },
@@ -118,10 +119,23 @@ class SettingsScreen extends ConsumerWidget {
           Text('Thông tin', style: theme.textTheme.titleMedium),
           const SizedBox(height: Space.s),
           Text('Phiên bản ứng dụng: $appVersion'),
-          Text(
-            'Phiên bản cấu trúc dữ liệu: ${AppDatabase.currentSchemaVersion}',
-          ),
           const Text('Tiền tệ: VND · Ngôn ngữ: Tiếng Việt'),
+          ExpansionTile(
+            tilePadding: EdgeInsets.zero,
+            childrenPadding: EdgeInsets.zero,
+            expandedAlignment: Alignment.centerLeft,
+            title: Text(
+              'Thông tin kỹ thuật',
+              style: theme.textTheme.bodyMedium,
+            ),
+            children: [
+              Text(
+                'Phiên bản cấu trúc dữ liệu: '
+                '${AppDatabase.currentSchemaVersion}',
+                style: theme.textTheme.bodySmall,
+              ),
+            ],
+          ),
         ],
       ),
     );

@@ -59,4 +59,56 @@ void main() {
     await f.products.setArchived(p, true);
     expect((await search.search('len')).products, hasLength(1));
   });
+
+  test('UX-07: tách từ, không phụ thuộc thứ tự, bỏ ký tự đặc biệt', () async {
+    final a = await f.products.create(title: 'Bo dau', url: 'https://a.vn/1');
+    final b = await f.products.create(
+      title: '[UX] Bo dau',
+      url: 'https://a.vn/2',
+    );
+    final dam = await f.products.create(title: 'Đầm', url: 'https://a.vn/3');
+    final shirt = await f.products.create(
+      title: 'Áo sơ mi',
+      url: 'https://a.vn/4',
+    );
+    Future<Set<String>> ids(String q) async =>
+        (await search.search(q)).products.map((e) => e.product.id).toSet();
+    expect(await ids('dau bo'), {a, b});
+    expect(await ids('ux bo'), {b});
+    expect(await ids('dam'), {dam});
+    expect(await ids('ao so mi'), {shirt});
+    expect(await ids('somi'), {shirt});
+  });
+
+  test(
+    'UX-07: khớp cả khi search_key lưu trong DB còn dấu (dữ liệu cũ)',
+    () async {
+      final p = await f.products.create(title: 'Đầm', url: 'https://a.vn/x');
+      await f.services.db.customStatement(
+        "UPDATE products SET search_key = 'Đầm' WHERE id = ?",
+        [p],
+      );
+      expect((await search.search('dam')).products, hasLength(1));
+    },
+  );
+
+  test('UX-06: kết quả tìm tự làm mới sau khi xóa', () async {
+    final o = await f.outfits.create(title: 'Đi biển', imagePath: f.newImage());
+    final p = await f.products.create(title: 'Mũ biển', url: 'https://a.vn/m');
+    final seen = <SearchResults>[];
+    final sub = search.watch('bien').listen(seen.add);
+    Future<void> waitFor(bool Function(SearchResults) ok) async {
+      for (var i = 0; i < 100; i++) {
+        if (seen.isNotEmpty && ok(seen.last)) return;
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+      }
+      fail('stream did not refresh');
+    }
+
+    await waitFor((r) => r.outfits.length == 1 && r.products.length == 1);
+    await f.outfits.delete(o);
+    await f.products.delete(p);
+    await waitFor((r) => r.isEmpty);
+    await sub.cancel();
+  });
 }
