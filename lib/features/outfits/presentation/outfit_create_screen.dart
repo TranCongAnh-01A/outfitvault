@@ -22,6 +22,9 @@ class OutfitCreateScreen extends ConsumerStatefulWidget {
 class _OutfitCreateScreenState extends ConsumerState<OutfitCreateScreen> {
   final _title = TextEditingController();
   String? _imagePath;
+
+  /// The picked original, to adjust again with "Chỉnh lại" (UX3-13).
+  String? _source;
   bool _saving = false;
 
   @override
@@ -36,12 +39,21 @@ class _OutfitCreateScreenState extends ConsumerState<OutfitCreateScreen> {
       () => ref.read(photoPickerProvider).pickImage(),
     );
     if (picked == null || !mounted) return;
+    await _adjust(picked);
+  }
+
+  Future<void> _adjust(String source) async {
     final path = await ref.read(imageAdjusterProvider)(
       context,
-      picked,
+      source,
       outfitImageAspect,
     );
-    if (path != null && mounted) setState(() => _imagePath = path);
+    if (path != null && mounted) {
+      setState(() {
+        _imagePath = path;
+        _source = source;
+      });
+    }
   }
 
   Future<void> _save() async {
@@ -109,10 +121,19 @@ class _OutfitCreateScreenState extends ConsumerState<OutfitCreateScreen> {
                                   ),
                                 ),
                               )
-                            : Image.file(File(path), fit: BoxFit.cover),
+                            // Same as the edit form: the whole picture as it
+                            // will be stored, never cropped (UX3-03).
+                            : Image.file(File(path), fit: BoxFit.contain),
                       ),
                     ),
                   ),
+                  if (path != null)
+                    ImageActions(
+                      onChange: _saving ? null : _pick,
+                      onAdjust: _saving || _source == null
+                          ? null
+                          : () => _adjust(_source!),
+                    ),
                   const SizedBox(height: Space.l),
                   TextField(
                     controller: _title,

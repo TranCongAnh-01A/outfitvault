@@ -5,6 +5,20 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/providers.dart';
 
+/// Forgets every decoded thumbnail and the cached thumbnail paths, after the
+/// thumbnail files were deleted (Settings → "Dọn bộ nhớ đệm ảnh", UX3-02).
+///
+/// A thumbnail is re-created at the same path, so without this Flutter's
+/// image cache and the `Image` widgets would keep the old (deleted) file's
+/// result: a picture that failed to load in between stays a placeholder.
+void forgetThumbnails(WidgetRef ref) {
+  PaintingBinding.instance.imageCache
+    ..clear()
+    ..clearLiveImages();
+  MediaThumb._retried.clear();
+  ref.invalidate(thumbnailProvider);
+}
+
 /// Thumbnail of a media asset, or a neutral placeholder when there is none.
 class MediaThumb extends ConsumerWidget {
   const MediaThumb({
@@ -17,6 +31,10 @@ class MediaThumb extends ConsumerWidget {
   final String? mediaId;
   final BoxFit fit;
   final IconData placeholderIcon;
+
+  /// Media ids whose thumbnail file failed to load once and were re-created;
+  /// a second failure shows the placeholder instead of retrying forever.
+  static final _retried = <String>{};
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -32,11 +50,24 @@ class MediaThumb extends ConsumerWidget {
     return ref
         .watch(thumbnailProvider(id))
         .when(
+          // While the thumbnail is being re-created show the placeholder, so
+          // the finished file gets a fresh `Image` (same path, new content).
+          skipLoadingOnRefresh: false,
           data: (File f) => Image.file(
             f,
             fit: fit,
             gaplessPlayback: true,
-            errorBuilder: (_, _, _) => placeholder(),
+            errorBuilder: (_, _, _) {
+              // The cached file vanished (cache cleared, storage cleaned):
+              // build it again once instead of showing a hanger for good.
+              if (_retried.add(id)) {
+                WidgetsBinding.instance.addPostFrameCallback((_) {
+                  FileImage(f).evict();
+                  if (context.mounted) ref.invalidate(thumbnailProvider(id));
+                });
+              }
+              return placeholder();
+            },
           ),
           loading: placeholder,
           error: (_, _) => placeholder(),

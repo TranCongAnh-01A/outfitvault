@@ -8,6 +8,7 @@ import '../../../app/theme/theme_controller.dart';
 import '../../backup/application/backup_providers.dart';
 import '../../backup/domain/backup_reminder.dart';
 import '../../../core/widgets/empty_state.dart';
+import '../../../core/widgets/image_adjust_screen.dart';
 import '../../../core/widgets/media_image.dart';
 import '../data/outfit_repository.dart';
 
@@ -155,7 +156,10 @@ class _OutfitsScreenState extends ConsumerState<OutfitsScreen> {
                       crossAxisCount: 2,
                       mainAxisSpacing: Space.l,
                       crossAxisSpacing: Space.l,
-                      mainAxisExtent: tileWidth * 1.3 + Space.s + titleHeight,
+                      // The picture is exactly 3:4, like the frame it was
+                      // adjusted in (UX3-15).
+                      mainAxisExtent:
+                          tileWidth / outfitImageAspect + Space.s + titleHeight,
                     ),
                     itemCount: shown.length,
                     itemBuilder: (_, i) => _OutfitCard(item: shown[i]),
@@ -183,7 +187,8 @@ class _OutfitCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Expanded(
+          AspectRatio(
+            aspectRatio: outfitImageAspect,
             child: Stack(
               fit: StackFit.expand,
               children: [

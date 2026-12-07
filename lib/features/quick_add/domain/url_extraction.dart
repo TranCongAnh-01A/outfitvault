@@ -21,12 +21,52 @@ List<Uri> extractHttpUrls(String text) {
   return out;
 }
 
+/// Lead-in words shops put before the product name ("Xem …", "Check out …").
+final _leadIn = RegExp(
+  r'^(xem|check out|mua|săn ngay|deal hot)[:\s]+',
+  caseSensitive: false,
+  unicode: true,
+);
+
+/// Where the shop's sales sentence starts after the name: "… với giá ₫129.000.
+/// Mua ngay trên Shopee!", "… for ₫129.000. Get it on Shopee now!".
+final _salesTail = RegExp(
+  r'(\s+(với giá|giá chỉ|giá|for|at)\s*[₫đ]?\s*\d.*$)|'
+  r'(\s*[.!]?\s*(mua ngay|get it|shop now|buy now)\b.*$)',
+  caseSensitive: false,
+  unicode: true,
+);
+
 /// The words shared along with the link (often the product name), without
-/// the links themselves: offered as a name suggestion (UX2-19). Null when
-/// nothing readable is left.
+/// the links themselves: offered as a name suggestion (UX2-19). Shop phrases
+/// around the name are dropped (UX3-10). Null when nothing readable is left.
 String? sharedTextName(String text) {
-  final rest = text.replaceAll(_urlPattern, ' ').trim();
+  var rest = text.replaceAll(_urlPattern, ' ').replaceAll(RegExp(r'\s+'), ' ');
+  rest = rest.trim().replaceFirst(_leadIn, '');
+  rest = rest.replaceFirst(_salesTail, '');
+  rest = rest.trim().replaceFirst(RegExp(r'[\s.,;:!\-–|]+$'), '').trim();
   if (!RegExp(r'\p{L}', unicode: true).hasMatch(rest)) return null;
   final name = clipAtWord(rest, 80);
   return name.isEmpty ? null : name;
+}
+
+/// Amounts written like `₫129.000`, `129.000đ`, `129,000 VND`.
+final _pricePattern = RegExp(
+  r'(?:₫\s?(\d{1,3}(?:[.,]\d{3})+|\d+))|'
+  r'(?:(\d{1,3}(?:[.,]\d{3})+|\d+)\s?(?:₫|đ|vnd|vnđ)(?![\p{L}]))',
+  caseSensitive: false,
+  unicode: true,
+);
+
+/// The first price in the shared words (outside links), offered as a
+/// suggestion (UX3-10). For a range (`₫99.000 - ₫129.000`) that is the lower
+/// one. Null when there is none or it is not a plausible price.
+int? sharedTextPrice(String text) {
+  final rest = text.replaceAll(_urlPattern, ' ');
+  final m = _pricePattern.firstMatch(rest);
+  if (m == null) return null;
+  final raw = (m.group(1) ?? m.group(2))!.replaceAll(RegExp(r'[.,]'), '');
+  final v = int.tryParse(raw);
+  if (v == null || v < 1000 || v > 999999999) return null;
+  return v;
 }

@@ -26,13 +26,29 @@ class Framing {
   static double maxZoom(double imageAspect, double frameAspect) =>
       math.max(5, fillZoom(imageAspect, frameAspect) * 3);
 
-  /// Keeps the zoom in range and the picture's centre inside the frame, so it
-  /// can never be dragged out of sight.
-  Framing clamped(double imageAspect, double frameAspect) => Framing(
-    zoom: zoom.clamp(minZoom, maxZoom(imageAspect, frameAspect)),
-    dx: dx.clamp(-0.5, 0.5),
-    dy: dy.clamp(-0.5, 0.5),
-  );
+  /// Keeps the zoom in range and the picture where it is useful (UX3-06):
+  /// - it always covers the frame's centre, so a saved picture is never
+  ///   (almost) all white;
+  /// - on an axis where it is smaller than the frame it stays wholly inside;
+  /// - on an axis where it is larger it cannot be moved so far that a white
+  ///   band appears on that axis.
+  Framing clamped(double imageAspect, double frameAspect) {
+    final z = zoom.clamp(minZoom, maxZoom(imageAspect, frameAspect)).toDouble();
+    final unit = Framing(zoom: z).place(imageAspect, frameAspect, 1);
+    final limitX = _offsetLimit(unit.width / frameAspect);
+    final limitY = _offsetLimit(unit.height);
+    return Framing(
+      zoom: z,
+      dx: dx.clamp(-limitX, limitX).toDouble(),
+      dy: dy.clamp(-limitY, limitY).toDouble(),
+    );
+  }
+
+  /// Largest |offset| on one axis for a picture [size] frames long.
+  static double _offsetLimit(double size) {
+    if (size >= 1) return (size - 1) / 2;
+    return math.min((1 - size) / 2, size / 2);
+  }
 
   /// Where the picture lands in a [frameWidth] x [frameHeight] frame.
   ({double left, double top, double width, double height}) place(
@@ -115,6 +131,30 @@ img.Image renderFraming(img.Image source, Framing framing, double frameAspect) {
 /// How long a framed temp file is kept. It only has to live until the form
 /// that picked it is saved (the app copies it into its own media folder).
 const framedTempTtl = Duration(days: 1);
+
+/// Folder for framed temp files; only files written by [writeFramedImage]
+/// live here, so pruning never touches anything else.
+Directory framedTempDir() =>
+    Directory(p.join(Directory.systemTemp.path, 'outfitvault_framed'));
+
+/// Deletes a draft picture written by [writeFramedImage] once the form that
+/// held it is closed without saving (UX3-01). Paths that are not framed temp
+/// files (e.g. an original kept with "Giữ nguyên ảnh gốc") are left alone.
+void discardFramedTemp(String? path, {Directory? dir}) {
+  if (path == null) return;
+  final folder = p.normalize((dir ?? framedTempDir()).absolute.path);
+  final name = p.basename(path);
+  if (p.normalize(p.dirname(File(path).absolute.path)) != folder ||
+      !name.startsWith('framed_') ||
+      !name.endsWith('.jpg')) {
+    return;
+  }
+  try {
+    File(path).deleteSync();
+  } on FileSystemException {
+    // Pruned later by [pruneFramedTemp].
+  }
+}
 
 /// Deletes `framed_*.jpg` files in [dir] older than [ttl]. Best effort.
 void pruneFramedTemp(

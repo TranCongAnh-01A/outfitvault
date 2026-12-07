@@ -59,12 +59,57 @@ void main() {
       expect(huge.height, lessThanOrEqualTo(2048));
     });
 
-    test('clamped keeps zoom in range and the picture reachable', () {
-      final f = const Framing(zoom: 99, dx: 3, dy: -3).clamped(1, 1);
+    test('clamped keeps zoom in range', () {
+      final f = const Framing(zoom: 99).clamped(1, 1);
       expect(f.zoom, 5);
-      expect(f.dx, 0.5);
-      expect(f.dy, -0.5);
       expect(const Framing(zoom: 0.01).clamped(1, 1).zoom, Framing.minZoom);
+    });
+
+    test('UX3-06: shrunk and dragged to a corner still covers the centre', () {
+      // The tester's case: smallest size, dragged far into a corner.
+      for (final (imageAspect, frameAspect) in [
+        (1.0, 1.0),
+        (4 / 3, 3 / 4),
+        (9 / 16, 1.0),
+        (3.0, 3 / 4),
+      ]) {
+        for (final (dx, dy) in [(5.0, 5.0), (-5.0, 5.0), (5.0, -5.0)]) {
+          final f = Framing(
+            zoom: 0.01,
+            dx: dx,
+            dy: dy,
+          ).clamped(imageAspect, frameAspect);
+          final at = f.place(imageAspect, frameAspect * 100, 100);
+          final cx = frameAspect * 50;
+          expect(at.left, lessThanOrEqualTo(cx + 1e-9));
+          expect(at.left + at.width, greaterThanOrEqualTo(cx - 1e-9));
+          expect(at.top, lessThanOrEqualTo(50 + 1e-9));
+          expect(at.top + at.height, greaterThanOrEqualTo(50 - 1e-9));
+          // A picture smaller than the frame stays inside it.
+          expect(at.left, greaterThanOrEqualTo(-1e-9));
+          expect(at.top, greaterThanOrEqualTo(-1e-9));
+        }
+      }
+    });
+
+    test('UX3-06: a picture larger than the frame leaves no white band', () {
+      final zoom = Framing.fillZoom(1, 3 / 4) * 1.5;
+      final f = Framing(zoom: zoom, dx: 9, dy: -9).clamped(1, 3 / 4);
+      final at = f.place(1, 75, 100);
+      expect(at.left, lessThanOrEqualTo(1e-9));
+      expect(at.top, lessThanOrEqualTo(1e-9));
+      expect(at.left + at.width, greaterThanOrEqualTo(75 - 1e-9));
+      expect(at.top + at.height, greaterThanOrEqualTo(100 - 1e-9));
+      final out = renderFraming(_red(400, 400), f, 3 / 4);
+      for (final (x, y) in [(1, 1), (out.width - 2, out.height - 2)]) {
+        expect(_isRed(out, x, y), isTrue);
+      }
+    });
+
+    test('UX3-06: saved picture after a corner drag is not mostly white', () {
+      final f = const Framing(zoom: 0.5, dx: 0.5, dy: 0.5).clamped(1, 1);
+      final out = renderFraming(_red(400, 400), f, 1);
+      expect(_isRed(out, out.width ~/ 2, out.height ~/ 2), isTrue);
     });
 
     test('writes a new file and leaves the source alone', () async {
@@ -128,12 +173,47 @@ void main() {
       await tester.pump(const Duration(milliseconds: 100));
     }
     expect(find.byType(Slider), findsOneWidget);
+    ChoiceChip chip(String label) =>
+        tester.widget<ChoiceChip>(find.widgetWithText(ChoiceChip, label));
+    expect(chip('Vừa khung').selected, isTrue);
     await tester.tap(find.text('Lấp đầy khung'));
     await tester.pump();
     expect(tester.widget<Slider>(find.byType(Slider)).value, greaterThan(0));
+    // UX3-14: the chosen mode is marked; the magnifiers really zoom.
+    expect(chip('Lấp đầy khung').selected, isTrue);
+    expect(chip('Vừa khung').selected, isFalse);
+    final before = tester.widget<Slider>(find.byType(Slider)).value;
+    await tester.tap(find.byTooltip('Phóng to'));
+    await tester.pump();
+    expect(
+      tester.widget<Slider>(find.byType(Slider)).value,
+      greaterThan(before),
+    );
+    expect(chip('Lấp đầy khung').selected, isFalse);
     await tester.tap(find.text('Giữ nguyên ảnh gốc'));
     await tester.pumpAndSettle();
     expect(result, source.path);
+  });
+
+  test('UX3-01: discardFramedTemp only deletes framed temp files', () {
+    final dir = Directory.systemTemp.createTempSync('ov_framed_discard');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final framed = File(p.join(dir.path, 'framed_9.jpg'))
+      ..writeAsBytesSync([1]);
+    final original = File(p.join(dir.path, 'photo.jpg'))..writeAsBytesSync([1]);
+    final elsewhere = Directory.systemTemp.createTempSync('ov_other');
+    addTearDown(() => elsewhere.deleteSync(recursive: true));
+    final outside = File(p.join(elsewhere.path, 'framed_1.jpg'))
+      ..writeAsBytesSync([1]);
+
+    discardFramedTemp(original.path, dir: dir);
+    discardFramedTemp(outside.path, dir: dir);
+    discardFramedTemp(null, dir: dir);
+    expect(original.existsSync(), isTrue);
+    expect(outside.existsSync(), isTrue);
+
+    discardFramedTemp(framed.path, dir: dir);
+    expect(framed.existsSync(), isFalse);
   });
 
   test('old framed temp files are pruned, others are kept', () {

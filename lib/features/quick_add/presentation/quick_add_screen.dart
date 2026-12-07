@@ -17,6 +17,7 @@ import '../../../core/utils/url_utils.dart';
 import '../../../core/widgets/discard_guard.dart';
 import '../../../core/widgets/feedback.dart';
 import '../../../core/widgets/save_bar.dart';
+import '../../outfits/data/outfit_repository.dart';
 import '../application/quick_add_providers.dart';
 import '../domain/url_extraction.dart';
 
@@ -47,6 +48,13 @@ class _QuickAddScreenState extends ConsumerState<QuickAddScreen> {
 
   /// Words shared with the link, offered as the name (UX2-19).
   String? _sharedName;
+
+  /// Price found in the shared words, offered with one tap (UX3-10).
+  int? _sharedPrice;
+
+  /// Chosen category; when none is chosen the position's category is used,
+  /// so items saved here can be filtered like the others (UX3-10).
+  String? _categoryId;
   String? _imagePath;
   String? _outfitId;
   String? _slotId;
@@ -63,6 +71,7 @@ class _QuickAddScreenState extends ConsumerState<QuickAddScreen> {
           _title.text.trim().isNotEmpty ||
           _price.text.trim().isNotEmpty ||
           _imagePath != null ||
+          _categoryId != null ||
           _slotId != null);
 
   @override
@@ -76,6 +85,9 @@ class _QuickAddScreenState extends ConsumerState<QuickAddScreen> {
     _sharedName = widget.share == null
         ? null
         : sharedTextName(widget.share!.text);
+    _sharedPrice = widget.share == null
+        ? null
+        : sharedTextPrice(widget.share!.text);
     _initialUrl = _url.text.trim();
     for (final c in [_title, _price]) {
       c.addListener(() {
@@ -134,12 +146,24 @@ class _QuickAddScreenState extends ConsumerState<QuickAddScreen> {
       () => ref.read(photoPickerProvider).pickImage(),
     );
     if (picked == null || !mounted) return;
+    await _adjust(picked);
+  }
+
+  /// The picked original, to adjust again with "Chỉnh lại" (UX3-13).
+  String? _source;
+
+  Future<void> _adjust(String source) async {
     final path = await ref.read(imageAdjusterProvider)(
       context,
-      picked,
+      source,
       productImageAspect,
     );
-    if (path != null && mounted) setState(() => _imagePath = path);
+    if (path != null && mounted) {
+      setState(() {
+        _imagePath = path;
+        _source = source;
+      });
+    }
   }
 
   Future<void> _save() async {
@@ -176,6 +200,7 @@ class _QuickAddScreenState extends ConsumerState<QuickAddScreen> {
         title: _title.text,
         imagePath: _imagePath,
         referencePriceVnd: price,
+        categoryId: _categoryId ?? _slotCategory(),
         outfitId: _outfitId,
         slotId: _slotId,
       ),
@@ -222,6 +247,31 @@ class _QuickAddScreenState extends ConsumerState<QuickAddScreen> {
     return detail != null && detail.slots.isNotEmpty;
   }
 
+  /// Category of the chosen position, if it has one.
+  String? _slotCategory() {
+    if (_outfitId == null || _slotId == null) return null;
+    final detail = ref.read(outfitDetailProvider(_outfitId!)).valueOrNull;
+    for (final s in detail?.slots ?? const <SlotView>[]) {
+      if (s.slotId == _slotId) return s.categoryId;
+    }
+    return null;
+  }
+
+  static const _noOutfitLabel = 'Không gắn, lưu riêng vào thư viện';
+
+  static String _slotPlaceholder(bool noSlots) =>
+      noSlots ? 'Chưa có vị trí (chỉ lưu vào thư viện)' : 'Chọn vị trí…';
+
+  static String _slotLabel(SlotView s) =>
+      s.hasProduct ? '${s.label} (sẽ thay món hiện có)' : s.label;
+
+  /// The chosen value inside a dropdown: wraps to two lines instead of being
+  /// cut at large text sizes (UX2-21).
+  static Widget _selected(String text) => Align(
+    alignment: AlignmentDirectional.centerStart,
+    child: Text(text, maxLines: 2, overflow: TextOverflow.ellipsis),
+  );
+
   String? _outfitTitle(String? id) {
     final all = ref.read(outfitListProvider).valueOrNull ?? const [];
     for (final o in all) {
@@ -233,6 +283,7 @@ class _QuickAddScreenState extends ConsumerState<QuickAddScreen> {
   @override
   Widget build(BuildContext context) {
     final outfits = ref.watch(outfitListProvider).valueOrNull ?? const [];
+    final categories = ref.watch(categoriesProvider).valueOrNull ?? const [];
     final recent = outfits.take(10).toList();
     // Keep the chosen outfit selectable even when it is not among the newest.
     if (_outfitId != null && !recent.any((o) => o.outfit.id == _outfitId)) {
@@ -377,14 +428,56 @@ class _QuickAddScreenState extends ConsumerState<QuickAddScreen> {
                     keyboardType: TextInputType.number,
                     inputFormatters: const [VndInputFormatter()],
                     decoration: InputDecoration(
-                      labelText: 'Giá (không bắt buộc)',
-                      helperText: 'Giá tham khảo, đơn vị đồng',
+                      // Same words as the product form (UX3-18).
+                      labelText: 'Giá tham khảo (đ)',
+                      helperText: 'Không bắt buộc',
                       errorText: _priceError,
                       errorMaxLines: 2,
                     ),
                   ),
+                  if (_sharedPrice != null &&
+                      _price.text.trim().isEmpty &&
+                      !_saving) ...[
+                    const SizedBox(height: Space.s),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: ActionChip(
+                        avatar: const Icon(Icons.sell_outlined, size: 18),
+                        label: Text('Dùng giá: ${formatVnd(_sharedPrice)}'),
+                        onPressed: () =>
+                            _price.text = groupVndDigits('$_sharedPrice'),
+                      ),
+                    ),
+                  ],
                   const SizedBox(height: Space.m),
-                  Row(
+                  DropdownButtonFormField<String?>(
+                    key: ValueKey('category-$_categoryId'),
+                    initialValue: _categoryId,
+                    isExpanded: true,
+                    itemHeight: null,
+                    isDense: false,
+                    decoration: const InputDecoration(
+                      labelText: 'Danh mục (không bắt buộc)',
+                      helperText: 'Để trống thì lấy theo vị trí được gắn.',
+                      helperMaxLines: 2,
+                    ),
+                    items: [
+                      const DropdownMenuItem(
+                        value: null,
+                        child: Text('Chưa chọn'),
+                      ),
+                      for (final c in categories)
+                        DropdownMenuItem(value: c.id, child: Text(c.name)),
+                    ],
+                    onChanged: _saving
+                        ? null
+                        : (v) => setState(() => _categoryId = v),
+                  ),
+                  const SizedBox(height: Space.m),
+                  Wrap(
+                    spacing: Space.m,
+                    runSpacing: Space.s,
+                    crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
                       OutlinedButton.icon(
                         onPressed: _saving ? null : _pickImage,
@@ -394,16 +487,21 @@ class _QuickAddScreenState extends ConsumerState<QuickAddScreen> {
                         ),
                       ),
                       if (_imagePath != null) ...[
-                        const SizedBox(width: Space.m),
                         ClipRRect(
                           borderRadius: BorderRadius.circular(8),
                           child: Image.file(
                             File(_imagePath!),
                             width: 48,
                             height: 48,
-                            fit: BoxFit.cover,
+                            fit: BoxFit.contain,
                           ),
                         ),
+                        if (_source != null)
+                          TextButton.icon(
+                            onPressed: _saving ? null : () => _adjust(_source!),
+                            icon: const Icon(Icons.crop),
+                            label: const Text('Chỉnh lại'),
+                          ),
                       ],
                     ],
                   ),
@@ -412,21 +510,29 @@ class _QuickAddScreenState extends ConsumerState<QuickAddScreen> {
                     key: ValueKey('outfit-$_outfitId'),
                     initialValue: _outfitId,
                     isExpanded: true,
-                    // Taller items at large text sizes (UX2-21).
+                    // Taller items at large text sizes (UX2-21). A dense
+                    // button is one line high: at 160% the chosen text lost
+                    // its last word and the bottom of its letters.
                     itemHeight: null,
+                    isDense: false,
+                    selectedItemBuilder: (_) => [
+                      _selected(_noOutfitLabel),
+                      for (final o in recent) _selected(o.outfit.title),
+                    ],
                     decoration: const InputDecoration(
                       labelText: 'Gắn vào bộ đồ',
                     ),
                     items: [
                       const DropdownMenuItem(
                         value: null,
-                        child: Text('Không gắn, lưu riêng vào thư viện'),
+                        child: Text(_noOutfitLabel),
                       ),
                       for (final o in recent)
                         DropdownMenuItem(
                           value: o.outfit.id,
                           child: Text(
                             o.outfit.title,
+                            maxLines: 2,
                             overflow: TextOverflow.ellipsis,
                           ),
                         ),
@@ -443,6 +549,11 @@ class _QuickAddScreenState extends ConsumerState<QuickAddScreen> {
                       isExpanded: true,
                       // Taller items at large text sizes (UX2-21).
                       itemHeight: null,
+                      isDense: false,
+                      selectedItemBuilder: (_) => [
+                        _selected(_slotPlaceholder(slots.isEmpty)),
+                        for (final s in slots) _selected(_slotLabel(s)),
+                      ],
                       decoration: InputDecoration(
                         labelText: 'Vị trí trong bộ đồ',
                         errorText: _slotError,
@@ -456,19 +567,14 @@ class _QuickAddScreenState extends ConsumerState<QuickAddScreen> {
                       items: [
                         DropdownMenuItem(
                           value: null,
-                          child: Text(
-                            slots.isEmpty
-                                ? 'Chưa có vị trí (chỉ lưu vào thư viện)'
-                                : 'Chọn vị trí…',
-                          ),
+                          child: Text(_slotPlaceholder(slots.isEmpty)),
                         ),
                         for (final s in slots)
                           DropdownMenuItem(
                             value: s.slotId,
                             child: Text(
-                              s.hasProduct
-                                  ? '${s.label} (sẽ thay món hiện có)'
-                                  : s.label,
+                              _slotLabel(s),
+                              maxLines: 2,
                               overflow: TextOverflow.ellipsis,
                             ),
                           ),

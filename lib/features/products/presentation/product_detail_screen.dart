@@ -11,6 +11,8 @@ import '../../../core/utils/vnd_input_formatter.dart';
 import '../../../core/widgets/empty_state.dart';
 import '../../../core/widgets/feedback.dart';
 import '../../../core/widgets/media_image.dart';
+import '../../outfits/domain/slot_reuse.dart';
+import '../../outfits/presentation/outfit_detail_screen.dart';
 
 Future<void> _rename(
   BuildContext context,
@@ -62,6 +64,99 @@ class _RenameDialogState extends State<_RenameDialog> {
       ),
     ],
   );
+}
+
+/// UX3-08: puts a product into an outfit from its own screen — pick the
+/// outfit, then the position (an empty one with the same name is filled).
+Future<void> _attachToOutfit(
+  BuildContext context,
+  WidgetRef ref,
+  String productId,
+  Set<String> usedIn,
+) async {
+  final outfits = await ref.read(outfitListProvider.future);
+  if (!context.mounted) return;
+  if (outfits.isEmpty) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        const SnackBar(
+          content: Text('Chưa có bộ đồ nào. Hãy tạo bộ đồ trước.'),
+        ),
+      );
+    return;
+  }
+  final outfitId = await showDialog<String>(
+    context: context,
+    builder: (ctx) => SimpleDialog(
+      title: const Text('Gắn vào bộ đồ nào?'),
+      children: [
+        for (final o in outfits)
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(ctx, o.outfit.id),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    o.outfit.title,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                if (usedIn.contains(o.outfit.id))
+                  const Padding(
+                    padding: EdgeInsets.only(left: Space.s),
+                    child: Text('đã gắn'),
+                  ),
+              ],
+            ),
+          ),
+      ],
+    ),
+  );
+  if (outfitId == null || !context.mounted) return;
+  final detail = await ref.read(outfitDetailProvider(outfitId).future);
+  if (detail == null || !context.mounted) return;
+  final picked = await showDialog<SlotChoice>(
+    context: context,
+    builder: (_) => AddSlotDialog(
+      existing: detail.slots,
+      prompt: 'Chạm vị trí để gắn món vào “${detail.outfit.title}”:',
+      confirmLabel: 'Gắn vào đây',
+      allowEmpty: false,
+    ),
+  );
+  if (picked == null || !context.mounted) return;
+  final label = picked.label.trim();
+  final repo = ref.read(outfitRepositoryProvider);
+  final reuse = reusableEmptySlot(detail.slots, label);
+  final ok = await guarded(context, () async {
+    if (reuse != null) {
+      await repo.setSlotProduct(reuse.slotId, productId);
+    } else {
+      await repo.addSlot(
+        outfitId,
+        label: label,
+        categoryId: picked.categoryId,
+        productId: productId,
+      );
+    }
+    return true;
+  });
+  if (ok != true || !context.mounted) return;
+  final router = GoRouter.of(context);
+  ScaffoldMessenger.of(context)
+    ..hideCurrentSnackBar()
+    ..showSnackBar(
+      SnackBar(
+        content: Text('Đã gắn vào “${detail.outfit.title}”.'),
+        persist: false,
+        action: SnackBarAction(
+          label: 'Xem',
+          onPressed: () => router.push<void>('/outfits/$outfitId'),
+        ),
+      ),
+    );
 }
 
 /// Outfits using a product (UX2-11).
@@ -161,8 +256,9 @@ class ProductDetailScreen extends ConsumerWidget {
     final usedIn =
         ref.watch(_outfitsUsingProvider(productId)).valueOrNull ?? const [];
     return Scaffold(
+      // The name is right below the picture; repeating it cut off in the bar
+      // only took room (UX3-04).
       appBar: AppBar(
-        title: Text(p.title, overflow: TextOverflow.ellipsis),
         actions: [
           PopupMenuButton<String>(
             onSelected: (v) async {
@@ -175,6 +271,24 @@ class ProductDetailScreen extends ConsumerWidget {
                     () => repo.duplicate(productId),
                   );
                   if (id != null && context.mounted) {
+                    // Say what happened: the copy looks almost the same
+                    // (UX3-17).
+                    final router = GoRouter.of(context);
+                    ScaffoldMessenger.of(context)
+                      ..hideCurrentSnackBar()
+                      ..showSnackBar(
+                        SnackBar(
+                          content: const Text(
+                            'Đã tạo bản sao. Bạn đang xem bản sao.',
+                          ),
+                          persist: false,
+                          action: SnackBarAction(
+                            label: 'Sửa',
+                            onPressed: () =>
+                                router.push<void>('/products/$id/edit'),
+                          ),
+                        ),
+                      );
                     await context.push('/products/$id');
                   }
                 case 'archive':
@@ -268,7 +382,14 @@ class ProductDetailScreen extends ConsumerWidget {
             child: Row(
               children: [
                 Expanded(
-                  child: Text(p.title, style: theme.textTheme.headlineSmall),
+                  // Long shop names: a smaller size and at most four lines
+                  // keep the status buttons in view (UX3-04).
+                  child: Text(
+                    p.title,
+                    maxLines: 4,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.titleLarge,
+                  ),
                 ),
                 const Icon(Icons.edit_outlined, size: 18),
               ],
@@ -327,7 +448,7 @@ class ProductDetailScreen extends ConsumerWidget {
             ),
           const SizedBox(height: Space.l),
           if (host == null) ...[
-            Text('Chưa thêm liên kết', style: theme.textTheme.bodyMedium),
+            Text('Chưa có link mua', style: theme.textTheme.bodyMedium),
             TextButton(
               onPressed: () => context.push('/products/$productId/edit'),
               child: const Text('Thêm link mua'),
@@ -382,6 +503,16 @@ class ProductDetailScreen extends ConsumerWidget {
               trailing: const Icon(Icons.chevron_right),
               onTap: () => context.push('/outfits/${o.id}'),
             ),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              onPressed: () => _attachToOutfit(context, ref, productId, {
+                for (final o in usedIn) o.id,
+              }),
+              icon: const Icon(Icons.playlist_add),
+              label: const Text('Gắn vào bộ đồ'),
+            ),
+          ),
           if (p.notes != null) ...[
             const SizedBox(height: Space.l),
             Text(p.notes!),

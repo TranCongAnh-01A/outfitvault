@@ -1,9 +1,12 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../app/providers.dart';
 import '../../../app/theme/app_colors.dart';
+import '../../../core/utils/image_framing.dart';
 import '../../../core/widgets/image_adjust_screen.dart';
 import '../../../core/widgets/discard_guard.dart';
 import '../../../core/widgets/feedback.dart';
@@ -25,17 +28,27 @@ class _OutfitEditScreenState extends ConsumerState<OutfitEditScreen> {
   final _source = TextEditingController();
   bool _loaded = false;
   bool _saving = false;
+  bool _saved = false;
   var _initial = const ['', '', ''];
+
+  /// New cover picked with "Đổi ảnh" but not saved yet (UX3-01): it is only
+  /// imported when the user taps Lưu; leaving the screen drops it.
+  String? _draftImage;
+
+  /// The picked original of [_draftImage], for "Chỉnh lại" (UX3-13).
+  String? _draftSource;
 
   bool get _dirty =>
       _loaded &&
       !_saving &&
-      (_title.text != _initial[0] ||
+      (_draftImage != null ||
+          _title.text != _initial[0] ||
           _notes.text != _initial[1] ||
           _source.text != _initial[2]);
 
   @override
   void dispose() {
+    if (!_saved) discardFramedTemp(_draftImage);
     _title.dispose();
     _notes.dispose();
     _source.dispose();
@@ -44,19 +57,27 @@ class _OutfitEditScreenState extends ConsumerState<OutfitEditScreen> {
 
   Future<void> _save() async {
     setState(() => _saving = true);
+    final draft = _draftImage;
     final ok = await guarded(context, () async {
-      await ref
-          .read(outfitRepositoryProvider)
-          .update(
-            widget.outfitId,
-            title: _title.text,
-            notes: _notes.text,
-            sourceUrl: _source.text,
-          );
+      final repo = ref.read(outfitRepositoryProvider);
+      // Text first: it may be rejected (bad link) before any image is stored.
+      await repo.update(
+        widget.outfitId,
+        title: _title.text,
+        notes: _notes.text,
+        sourceUrl: _source.text,
+      );
+      if (draft != null) {
+        await repo.replaceImage(widget.outfitId, draft);
+        // Imported into the media folder; the temp copy is no longer needed.
+        discardFramedTemp(draft);
+        _draftImage = null;
+      }
       return true;
     });
     if (!mounted) return;
     if (ok == true) {
+      _saved = true;
       context.pop();
     } else {
       setState(() => _saving = false);
@@ -69,18 +90,25 @@ class _OutfitEditScreenState extends ConsumerState<OutfitEditScreen> {
       () => ref.read(photoPickerProvider).pickImage(),
     );
     if (picked == null || !mounted) return;
+    await _adjust(picked);
+  }
+
+  Future<void> _adjust(String source) async {
     final path = await ref.read(imageAdjusterProvider)(
       context,
-      picked,
+      source,
       outfitImageAspect,
     );
-    if (path == null || !mounted) return;
-    await guarded(
-      context,
-      () => ref
-          .read(outfitRepositoryProvider)
-          .replaceImage(widget.outfitId, path),
-    );
+    if (path == null || !mounted) {
+      if (path != null) discardFramedTemp(path);
+      return;
+    }
+    final previous = _draftImage;
+    setState(() {
+      _draftImage = path;
+      _draftSource = source;
+    });
+    if (previous != path) discardFramedTemp(previous);
   }
 
   @override
@@ -109,17 +137,31 @@ class _OutfitEditScreenState extends ConsumerState<OutfitEditScreen> {
                           height: 200,
                           child: ClipRRect(
                             borderRadius: BorderRadius.circular(16),
-                            child: MediaThumb(
-                              mediaId: detail.coverMediaId,
-                              fit: BoxFit.contain,
-                            ),
+                            child: _draftImage != null
+                                ? Image.file(
+                                    File(_draftImage!),
+                                    fit: BoxFit.contain,
+                                  )
+                                : MediaThumb(
+                                    mediaId: detail.coverMediaId,
+                                    fit: BoxFit.contain,
+                                  ),
                           ),
                         ),
-                        TextButton.icon(
-                          onPressed: _replaceImage,
-                          icon: const Icon(Icons.photo_outlined),
-                          label: const Text('Đổi ảnh'),
+                        Center(
+                          child: ImageActions(
+                            onChange: _saving ? null : _replaceImage,
+                            onAdjust: _saving || _draftSource == null
+                                ? null
+                                : () => _adjust(_draftSource!),
+                          ),
                         ),
+                        if (_draftImage != null)
+                          Text(
+                            'Ảnh mới sẽ được dùng khi bạn bấm Lưu.',
+                            textAlign: TextAlign.center,
+                            style: Theme.of(context).textTheme.bodySmall,
+                          ),
                         const SizedBox(height: Space.m),
                         TextField(
                           controller: _title,

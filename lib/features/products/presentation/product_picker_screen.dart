@@ -6,7 +6,6 @@ import '../../../app/providers.dart';
 import '../../../app/theme/app_colors.dart';
 import '../../../core/utils/money.dart';
 import '../../../core/utils/search_key.dart';
-import '../../../core/utils/url_utils.dart';
 import '../../../core/widgets/empty_state.dart';
 import '../../../core/widgets/media_image.dart';
 import '../data/product_repository.dart';
@@ -165,7 +164,6 @@ class _PickerTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final host = item.url == null ? null : parseHttpUrl(item.url!);
     final p = item.product;
     final sub = [
       switch (p.purchaseStatus) {
@@ -175,7 +173,8 @@ class _PickerTile extends StatelessWidget {
       },
       formatVnd(p.referencePriceVnd),
       if (item.outfitCount > 0) 'dùng trong ${item.outfitCount} bộ',
-      if (host != null) hostLabel(host),
+      // The shop name repeated on every row pushed the facts to a second
+      // line (UX3-18); it is shown on the item's own screen.
     ].join('  ·  ');
     return ListTile(
       leading: SizedBox(
@@ -189,9 +188,10 @@ class _PickerTile extends StatelessWidget {
           ),
         ),
       ),
+      // Two lines tell long shop names apart (UX3-04).
       title: Text(
         item.product.title,
-        maxLines: 1,
+        maxLines: 2,
         overflow: TextOverflow.ellipsis,
       ),
       subtitle: Text(sub),
