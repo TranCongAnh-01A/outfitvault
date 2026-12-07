@@ -35,3 +35,19 @@
 - Hộp "Vị trí mới…" ở Thêm nhanh chưa làm nổi chip "Quần" khi chưa chọn danh mục (chỉ làm nổi theo danh mục, chưa theo tên món). Có thể dùng cùng cách khớp tên như `suggestedEmptySlot`.
 
 **Dọn máy sau khi thử:** khôi phục `OutfitVault_du_lieu_that.zip` (12 · 32 · 44), cỡ chữ 1.0, xoay tự động bật, giao diện Tối. App trên emulator giờ là bản release có sửa UX4-01…04 (commit 64d5204).
+
+## 4. Đợt 2: UX4-05 … UX4-13
+
+| Mã | Kết quả | Cách sửa | Test |
+|---|---|---|---|
+| UX4-05 | ✅ Đã sửa | Dán **cả đoạn chữ chia sẻ** ("Xem … với giá ₫189.000 … https://s.shopee.vn/…") vào ô Link mua: ô chỉ còn lại link, ô Tên/Giá đang trống được điền từ đoạn chữ, dòng phụ báo "Đã lấy link, tên và giá từ đoạn chữ vừa dán." (form món đồ) / "Đã lấy link từ đoạn chữ vừa dán · host" (Thêm nhanh). Hàm mới `splitPastedShare` trong `quick_add/domain/url_extraction.dart`, dùng lại `extractHttpUrls`, `sharedTextName`, `sharedTextPrice`. Link trơn thì không đổi gì. | `ux4_flows_test.dart` (2 test đơn vị + form món đồ: dán đoạn chữ → ô Link chỉ còn link, lưu ra tên và giá 189000) |
+| UX4-06 | ✅ Đã sửa | Màn Chỉnh ảnh (`image_adjust_screen.dart`) nhớ khung đã chỉnh (thu/phóng, vị trí) theo cặp ảnh gốc + tỉ lệ khung, tối đa 8 ảnh gần nhất, chỉ trong lúc app đang mở. Mở lại cùng ảnh thì về đúng khung lần trước thay vì về giữa. | Thử tay (cần ảnh thật để giải mã) |
+| UX4-07 | ✅ Đã sửa | Thẻ bộ đồ ở Home: ảnh **không cắt** (`BoxFit.contain` trên nền `surfaceContainerHighest`), ảnh ngang hiện trọn như ở chi tiết. | Test Home cũ vẫn đạt |
+| UX4-08 | ✅ Đã sửa | Chiều cao phần tên dưới thẻ Home **đo theo cỡ chữ thật** (TextPainter 2 dòng có dấu), không còn hở lớn ở cỡ 1.0 hay cắt ở cỡ lớn. | Test Home cũ vẫn đạt |
+| UX4-09 | ✅ Đã sửa | Chip "Dùng tên: …" ở Thêm nhanh hiện tối đa 2 dòng thay vì 1 dòng bị cắt. | – |
+| UX4-10 | ✅ Đã sửa | Mọi tên món tự đặt cùng một mẫu **có giờ**: "Giày – 07/12 20:38", "s.shopee.vn – 07/12 20:38", "Món đồ – 07/12 20:38" (`suggest_product_name.dart`). Tên bộ đồ giữ "Outfit – dd/MM/yyyy HH:mm" như đã quyết ở UX2-09. Thêm nhanh vẫn ưu tiên tên gợi ý (UX4-02), nên mẫu này chỉ còn dùng khi không đọc được tên. | `suggest_product_name_test.dart` (cập nhật 3 test) |
+| UX4-11 | ✅ Đã sửa | `DiscardGuard`/`confirmDiscard` nhận `title`, `message` tuỳ chọn. Sửa bộ đồ: chỉ đổi ảnh → "Bỏ ảnh mới?" / "Ảnh mới chưa được lưu. Bộ đồ sẽ giữ ảnh cũ."; đổi ảnh và sửa chữ → "Bỏ nội dung đang nhập?" / "Ảnh mới và những gì bạn vừa sửa sẽ không được lưu."; chỉ sửa chữ như cũ. | `outfit_edit_draft_test.dart` (cập nhật), `discard_guard_test.dart` vẫn đạt |
+| UX4-12 | ⏸ Chưa sửa | App gọi `pickImage` một ảnh; bộ chọn chuyển sang chế độ chọn nhiều là hành vi của Photo Picker trên Android 16/emulator. Cần thử máy thật Android 13–15 trước khi đổi cách gọi. | – |
+| UX4-13 | ✅ Đã sửa | Chi tiết món: nút "Gắn vào bộ đồ" nằm **ngang dòng "Đang dùng trong N bộ đồ"** (nút chữ bên phải), không còn bị danh sách bộ đồ đẩy xuống. | `ux4_flows_test.dart` (món dùng trong 4 bộ: nút cùng hàng với tiêu đề) |
+
+Toàn bộ: `flutter analyze` No issues found, `flutter test` 353/353 đạt.

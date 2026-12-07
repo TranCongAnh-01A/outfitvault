@@ -46,6 +46,21 @@ class _OutfitEditScreenState extends ConsumerState<OutfitEditScreen> {
           _notes.text != _initial[1] ||
           _source.text != _initial[2]);
 
+  bool get _textChanged =>
+      _title.text != _initial[0] ||
+      _notes.text != _initial[1] ||
+      _source.text != _initial[2];
+
+  /// UX4-11: when only the picture changed, say so — "những gì bạn vừa
+  /// nhập" was odd after just picking a photo.
+  String? get _discardTitle =>
+      _draftImage != null && !_textChanged ? 'Bỏ ảnh mới?' : null;
+  String? get _discardMessage => _draftImage == null
+      ? null
+      : _textChanged
+      ? 'Ảnh mới và những gì bạn vừa sửa sẽ không được lưu.'
+      : 'Ảnh mới chưa được lưu. Bộ đồ sẽ giữ ảnh cũ.';
+
   @override
   void dispose() {
     if (!_saved) discardFramedTemp(_draftImage);
@@ -123,6 +138,8 @@ class _OutfitEditScreenState extends ConsumerState<OutfitEditScreen> {
     }
     return DiscardGuard(
       dirty: _dirty,
+      title: _discardTitle,
+      message: _discardMessage,
       child: Scaffold(
         appBar: AppBar(title: const Text('Sửa bộ đồ')),
         body: detail == null

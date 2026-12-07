@@ -150,6 +150,27 @@ class _QuickAddScreenState extends ConsumerState<QuickAddScreen> {
     }
   }
 
+  /// The link field holds the link taken from a pasted message (UX4-05).
+  var _splitFromPaste = false;
+
+  /// UX4-05: pasting a whole share message ("Xem … với giá … https://…")
+  /// keeps only its link in the field and offers the name and price from
+  /// the words, like a share into the app does.
+  void _onUrlChanged(String text) {
+    final split = splitPastedShare(text);
+    setState(() {
+      if (split != null) {
+        _url.text = split.link.toString();
+        _sharedName = split.name ?? _sharedName;
+        _sharedPrice = split.price ?? _sharedPrice;
+        _splitFromPaste = true;
+      } else if (text.trim().isEmpty) {
+        _splitFromPaste = false;
+      }
+    });
+    _reguessSlot();
+  }
+
   /// Name the item will be saved under: what was typed, else the suggestion.
   String? get _effectiveName {
     final typed = _title.text.trim();
@@ -460,14 +481,18 @@ class _QuickAddScreenState extends ConsumerState<QuickAddScreen> {
                     controller: _url,
                     keyboardType: TextInputType.url,
                     enabled: !_saving,
-                    onChanged: (_) => setState(() {}),
+                    onChanged: _onUrlChanged,
                     decoration: InputDecoration(
                       labelText: 'Link mua',
                       hintText: 'Dán link sản phẩm',
                       errorText: _urlError,
                       helperText: linkUri == null
                           ? null
+                          : _splitFromPaste
+                          ? 'Đã lấy link từ đoạn chữ vừa dán · '
+                                '${hostLabel(linkUri)}'
                           : 'Từ ${hostLabel(linkUri)}',
+                      helperMaxLines: 2,
                     ),
                   ),
                   if (sameLink != null && !_saving)
@@ -517,8 +542,11 @@ class _QuickAddScreenState extends ConsumerState<QuickAddScreen> {
                       alignment: Alignment.centerLeft,
                       child: ActionChip(
                         avatar: const Icon(Icons.auto_fix_high, size: 18),
+                        // Two lines: at 160 % one line showed only the
+                        // first words of the name (UX4-09).
                         label: Text(
                           'Dùng tên: $slugName',
+                          maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                         ),
                         onPressed: () => _title.text = slugName,

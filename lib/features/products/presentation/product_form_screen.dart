@@ -15,6 +15,7 @@ import '../../../core/widgets/discard_guard.dart';
 import '../../../core/widgets/feedback.dart';
 import '../../../core/widgets/media_image.dart';
 import '../../../core/widgets/save_bar.dart';
+import '../../quick_add/domain/url_extraction.dart';
 
 /// Create (productId == null) or edit a product. Pops the product id.
 class ProductFormScreen extends ConsumerStatefulWidget {
@@ -76,6 +77,29 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
   }
 
   var _filling = false;
+
+  /// The link field holds the link taken from a pasted message (UX4-05).
+  var _splitFromPaste = false;
+
+  /// UX4-05: a whole share message pasted as the link keeps only the link;
+  /// its name and price fill the empty fields.
+  void _onUrlChanged(String text) {
+    final split = splitPastedShare(text);
+    if (split == null) {
+      if (text.trim().isEmpty && _splitFromPaste) {
+        setState(() => _splitFromPaste = false);
+      }
+      return;
+    }
+    _url.text = split.link.toString();
+    if (_title.text.trim().isEmpty && split.name != null) {
+      _title.text = split.name!;
+    }
+    if (_price.text.trim().isEmpty && split.price != null) {
+      _price.text = groupVndDigits('${split.price}');
+    }
+    setState(() => _splitFromPaste = true);
+  }
 
   void _onEdit() {
     // Filling the fields from the stored product happens during build.
@@ -275,10 +299,15 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
                   TextField(
                     controller: _url,
                     keyboardType: TextInputType.url,
+                    onChanged: _onUrlChanged,
                     decoration: InputDecoration(
                       labelText: 'Link mua',
                       hintText: 'Dán link sản phẩm',
                       errorText: _urlError,
+                      helperText: _splitFromPaste
+                          ? 'Đã lấy link, tên và giá từ đoạn chữ vừa dán.'
+                          : null,
+                      helperMaxLines: 2,
                     ),
                   ),
                   const SizedBox(height: Space.m),

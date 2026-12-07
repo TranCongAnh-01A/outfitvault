@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:outfitvault/core/platform/share_bridge.dart';
 import 'package:outfitvault/features/quick_add/application/quick_add_providers.dart';
+import 'package:outfitvault/features/quick_add/domain/url_extraction.dart';
 
 import '../support/app_harness.dart';
 import '../support/fixture.dart';
@@ -297,5 +298,90 @@ void main() {
       );
     },
     seed: _seedOutfit,
+  );
+
+  group('UX4-05: dán cả đoạn chữ chia sẻ vào ô Link', () {
+    test('tách link, tên, giá', () {
+      final r = splitPastedShare(_jeans)!;
+      expect(r.link.toString(), 'https://s.shopee.vn/q1');
+      expect(r.name, 'Quần Jean Nam Ống Suông');
+      expect(r.price, 189000);
+    });
+    test('link trơn hoặc chữ không có link thì không tách', () {
+      expect(splitPastedShare('https://s.shopee.vn/q1'), isNull);
+      expect(splitPastedShare('  '), isNull);
+      expect(splitPastedShare('Quần jean đẹp'), isNull);
+    });
+
+    appTest(
+      'form món đồ: dán đoạn chữ thì ô Link chỉ còn link, tên và giá được điền',
+      (t, f) async {
+        await settleReal(
+          t,
+          until: () => find.text('Đi làm').evaluate().isNotEmpty,
+        );
+        await t.tap(find.text('Đi làm'));
+        await settleReal(t);
+        await t.tap(find.textContaining('Chưa chọn món đồ'));
+        await settleReal(t);
+        await t.tap(find.text('Tạo món đồ mới'));
+        await settleReal(t);
+        await t.enterText(find.widgetWithText(TextField, 'Link mua'), _jeans);
+        await t.pump();
+        expect(find.text('https://s.shopee.vn/q1'), findsOneWidget);
+        expect(find.text('Quần Jean Nam Ống Suông'), findsOneWidget);
+        expect(
+          find.text('Đã lấy link, tên và giá từ đoạn chữ vừa dán.'),
+          findsOneWidget,
+        );
+        await t.tap(find.widgetWithText(FilledButton, 'Lưu'));
+        await settleReal(
+          t,
+          until: () => find.text('Thêm món đồ').evaluate().isEmpty,
+        );
+        expect(
+          await _one(
+            t,
+            f,
+            "SELECT title || '|' || reference_price_vnd FROM products "
+            "WHERE title <> 'Áo vest'",
+          ),
+          'Quần Jean Nam Ống Suông|189000',
+        );
+      },
+      seed: _seedOutfit,
+    );
+  });
+
+  appTest(
+    'UX4-13: nút Gắn vào bộ đồ nằm ngang tiêu đề, không bị đẩy xuống',
+    (t, f) async {
+      await settleReal(t);
+      await t.tap(find.text('Muốn mua').last);
+      await settleReal(
+        t,
+        until: () => find.text('Kính râm').evaluate().isNotEmpty,
+      );
+      await t.tap(find.text('Kính râm'));
+      await t.pumpAndSettle();
+      expect(find.text('Đang dùng trong 4 bộ đồ'), findsOneWidget);
+      final header = t.getCenter(find.text('Đang dùng trong 4 bộ đồ'));
+      final button = t.getCenter(find.text('Gắn vào bộ đồ'));
+      expect((button.dy - header.dy).abs(), lessThan(8));
+    },
+    seed: (f) async {
+      final kinh = await f.products.create(
+        title: 'Kính râm',
+        url: 'https://a.vn/kinh',
+      );
+      for (var i = 1; i <= 4; i++) {
+        final o = await f.outfits.create(
+          title: 'Bộ $i',
+          imagePath: f.newImage(),
+        );
+        final slot = await f.outfits.addSlot(o, label: 'Kính');
+        await f.outfits.setSlotProduct(slot, kinh);
+      }
+    },
   );
 }

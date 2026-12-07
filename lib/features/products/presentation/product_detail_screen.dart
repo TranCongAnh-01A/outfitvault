@@ -553,11 +553,26 @@ class ProductDetailScreen extends ConsumerWidget {
             ),
           ],
           const SizedBox(height: Space.l),
-          Text(
-            item.outfitCount == 0
-                ? 'Chưa dùng trong bộ đồ nào'
-                : 'Đang dùng trong ${item.outfitCount} bộ đồ',
-            style: theme.textTheme.bodyMedium,
+          // UX4-13: the attach button sits on the header line, so it stays in
+          // view however many outfits are listed below.
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  item.outfitCount == 0
+                      ? 'Chưa dùng trong bộ đồ nào'
+                      : 'Đang dùng trong ${item.outfitCount} bộ đồ',
+                  style: theme.textTheme.bodyMedium,
+                ),
+              ),
+              TextButton.icon(
+                onPressed: () => _attachToOutfit(context, ref, productId, {
+                  for (final o in usedIn) o.id,
+                }, categoryId: p.categoryId),
+                icon: const Icon(Icons.playlist_add),
+                label: const Text('Gắn vào bộ đồ'),
+              ),
+            ],
           ),
           // UX2-11: which outfits, one tap away.
           for (final o in usedIn)
@@ -582,16 +597,6 @@ class ProductDetailScreen extends ConsumerWidget {
               trailing: const Icon(Icons.chevron_right),
               onTap: () => context.push('/outfits/${o.id}'),
             ),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: TextButton.icon(
-              onPressed: () => _attachToOutfit(context, ref, productId, {
-                for (final o in usedIn) o.id,
-              }, categoryId: p.categoryId),
-              icon: const Icon(Icons.playlist_add),
-              label: const Text('Gắn vào bộ đồ'),
-            ),
-          ),
           if (p.notes != null) ...[
             const SizedBox(height: Space.l),
             Text(p.notes!),
