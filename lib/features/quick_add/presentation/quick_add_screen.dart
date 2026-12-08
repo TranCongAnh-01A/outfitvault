@@ -10,6 +10,7 @@ import '../../../app/providers.dart';
 import '../../../app/theme/app_colors.dart';
 import '../../../core/widgets/image_adjust_screen.dart';
 import '../../../core/platform/share_bridge.dart';
+import '../../../core/utils/label_match.dart';
 import '../../../core/utils/money.dart';
 import '../../../core/utils/vnd_input_formatter.dart';
 import '../../../core/utils/suggest_product_name.dart';
@@ -385,12 +386,19 @@ class _QuickAddScreenState extends ConsumerState<QuickAddScreen> {
     return detail != null && detail.slots.isNotEmpty;
   }
 
-  /// Category of the chosen position, if it has one.
+  /// Category of the chosen position: its own, else the category named like
+  /// it (a typed "Mũ" position -> "Mũ", "Đầm" -> "Váy/Đầm"; UX4-04).
   String? _slotCategory() {
     if (_outfitId == null || _slotId == null) return null;
     final detail = ref.read(outfitDetailProvider(_outfitId!)).valueOrNull;
     for (final s in detail?.slots ?? const <SlotView>[]) {
-      if (s.slotId == _slotId) return s.categoryId;
+      if (s.slotId != _slotId) continue;
+      if (s.categoryId != null) return s.categoryId;
+      final categories = ref.read(categoriesProvider).valueOrNull ?? const [];
+      return categories
+          .where((c) => sameLabel(c.name, s.label))
+          .firstOrNull
+          ?.id;
     }
     return null;
   }

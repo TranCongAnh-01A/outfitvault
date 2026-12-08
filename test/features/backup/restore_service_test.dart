@@ -240,6 +240,135 @@ void main() {
     });
   });
 
+  group('schema versions (UX3-11)', () {
+    /// The source backup turned back into what a v1 app would have written:
+    /// no "Váy/Đầm"/"Mũ", seven categories at 0..6, `user_version` 1.
+    Map<String, List<int>> v1Entries() {
+      final files = readZipEntries(sourceZip)..remove('manifest.json');
+      final dbFile = File(p.join(source.root.path, 'v1.sqlite'))
+        ..writeAsBytesSync(files['database/outfitvault.sqlite']!);
+      final v1 = raw.sqlite3.open(dbFile.path);
+      v1.execute("DELETE FROM categories WHERE id IN ('cat-dress', 'cat-hat')");
+      const order = [
+        'cat-top',
+        'cat-jacket',
+        'cat-bottom',
+        'cat-shoes',
+        'cat-accessory',
+        'cat-bag',
+        'cat-other',
+      ];
+      for (var i = 0; i < order.length; i++) {
+        v1.execute('UPDATE categories SET sort_order = ? WHERE id = ?', [
+          i,
+          order[i],
+        ]);
+      }
+      v1.execute('PRAGMA user_version = 1');
+      v1.close();
+      files['database/outfitvault.sqlite'] = dbFile.readAsBytesSync();
+      return files;
+    }
+
+    int revisionOf(List<int> dbBytes) {
+      final f = File(p.join(source.root.path, 'rev.sqlite'))
+        ..writeAsBytesSync(dbBytes);
+      final db = raw.sqlite3.open(f.path);
+      try {
+        return db
+                .select('SELECT data_revision FROM dataset_meta')
+                .first
+                .values
+                .first!
+            as int;
+      } finally {
+        db.close();
+        f.deleteSync();
+      }
+    }
+
+    test('a backup made by this app is schema 2 with nine categories', () {
+      expect(baseManifest['databaseSchemaVersion'], 2);
+      final files = readZipEntries(sourceZip);
+      final f = File(p.join(source.root.path, 'v2.sqlite'))
+        ..writeAsBytesSync(files['database/outfitvault.sqlite']!);
+      final db = raw.sqlite3.open(f.path);
+      addTearDown(db.close);
+      expect(db.select('PRAGMA user_version').first.values.first, 2);
+      expect(
+        db.select('SELECT count(*) AS c FROM categories').first['c'],
+        defaultCategories.length,
+      );
+    });
+
+    test('a schema 1 backup restores, gains the new categories, keeps the '
+        'data and stays "restored, unchanged"', () async {
+      final files = v1Entries();
+      final revision = revisionOf(files['database/outfitvault.sqlite']!);
+      bridge.sourceZip = craftZip(
+        File(p.join(source.root.path, 'v1.zip')),
+        files: files,
+        baseManifest: baseManifest,
+        manifestPatch: {'databaseSchemaVersion': 1, 'dataRevision': revision},
+      );
+
+      final preview = (await restore.pickAndInspect())!;
+      expect(preview.manifest.databaseSchemaVersion, 1);
+      final result = await restore.apply(preview);
+      expect(await activeId(), result.newDatasetId);
+
+      final db = switcher.open;
+      final cats = await db
+          .customSelect('SELECT id FROM categories ORDER BY sort_order')
+          .get();
+      expect(
+        [for (final c in cats) c.read<String>('id')],
+        [for (final c in defaultCategories) c.id],
+      );
+      expect(
+        await db.customSelect('SELECT id FROM outfits').get(),
+        hasLength(1),
+      );
+      expect(
+        await db.customSelect('SELECT id FROM media_assets').get(),
+        hasLength(3),
+      );
+      final version = await db.customSelect('PRAGMA user_version').getSingle();
+      expect(version.data.values.single, 2);
+      // The upgrade did not count as a change (PH-07 state survives).
+      expect(await db.currentRevision(), revision);
+      final overview = await BackupService(
+        paths: device,
+        datasetId: result.newDatasetId,
+        db: db,
+        gc: GcController(),
+        bridge: FakeDocumentBridge(),
+      ).loadOverview();
+      expect(overview.status.state, BackupState.restoredUnchanged);
+    });
+
+    test('a schema 2 backup restores into this app', () async {
+      final preview = (await restore.pickAndInspect())!;
+      expect(preview.manifest.databaseSchemaVersion, 2);
+      final result = await restore.apply(preview);
+      final db = switcher.open;
+      expect(
+        await db.customSelect('SELECT id FROM categories').get(),
+        hasLength(defaultCategories.length),
+      );
+      expect(await db.currentRevision(), preview.manifest.dataRevision);
+      expect(await activeId(), result.newDatasetId);
+    });
+
+    test('an app that only knows schema 1 asks to be updated for a schema 2 '
+        'backup', () async {
+      await expectRefused(
+        RestoreFailure.needsAppUpdate,
+        reader: const BackupArchiveReader(currentSchemaVersion: 1),
+      );
+    });
+  });
+
   group('refuses bad backups, data untouched', () {
     Map<String, List<int>> entries() =>
         readZipEntries(sourceZip)..remove('manifest.json');
@@ -336,7 +465,7 @@ void main() {
 
     test('newer schema / app version / format (T27)', () async {
       for (final patch in [
-        {'databaseSchemaVersion': 2},
+        {'databaseSchemaVersion': AppDatabase.currentSchemaVersion + 1},
         {'minAppVersion': '9.0.0'},
         {'formatVersion': 2},
       ]) {

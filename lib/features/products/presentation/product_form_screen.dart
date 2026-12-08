@@ -8,7 +8,7 @@ import '../../../app/providers.dart';
 import '../../../app/theme/app_colors.dart';
 import '../../../core/widgets/image_adjust_screen.dart';
 import '../../../core/utils/money.dart';
-import '../../../core/utils/search_key.dart';
+import '../../../core/utils/label_match.dart';
 import '../../../core/utils/vnd_input_formatter.dart';
 import '../../../core/utils/url_utils.dart';
 import '../../../core/widgets/discard_guard.dart';
@@ -224,9 +224,7 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
     if (!_isEdit && !_categoryPrefilled && label != null) {
       if (categories.isNotEmpty) {
         _categoryPrefilled = true;
-        final match = categories.where(
-          (c) => normalizeSearchKey(c.name) == normalizeSearchKey(label),
-        );
+        final match = categories.where((c) => sameLabel(c.name, label));
         if (match.isNotEmpty && _categoryId == null) {
           _categoryId = match.first.id;
           _initial = [..._initial.take(5), _categoryId];

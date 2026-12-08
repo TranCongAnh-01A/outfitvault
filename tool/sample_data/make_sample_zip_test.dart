@@ -367,7 +367,7 @@ void main() {
     await product(
       'vay-midi',
       'Chân váy midi xếp ly',
-      category: 'cat-bottom',
+      category: 'cat-dress',
       shape: 'dress',
       fg: grey,
       price: 420000,
@@ -376,7 +376,7 @@ void main() {
     await product(
       'dam-hoa',
       'Đầm hoa nhí đi biển',
-      category: 'cat-other',
+      category: 'cat-dress',
       shape: 'dress',
       fg: pink,
       price: 520000,
@@ -385,7 +385,7 @@ void main() {
     await product(
       'dam-den',
       'Đầm đen dự tiệc',
-      category: 'cat-other',
+      category: 'cat-dress',
       shape: 'dress',
       fg: black,
       bg: _c(230, 215, 200),
@@ -448,7 +448,7 @@ void main() {
     await product(
       'mu-luoi-trai',
       'Mũ lưỡi trai be',
-      category: 'cat-accessory',
+      category: 'cat-hat',
       shape: 'other',
       fg: beige,
       bg: _c(50, 70, 90),

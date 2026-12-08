@@ -1,4 +1,4 @@
--- OutfitVault schema (version 1). Source of truth: spec section 7.
+-- OutfitVault schema (version 2; tables unchanged since 1). Source of truth: spec section 7.
 -- Do not edit without bumping schemaVersion + migration + schema dump.
 -- data_revision is bumped ONLY by the triggers at the bottom of this file.
 
