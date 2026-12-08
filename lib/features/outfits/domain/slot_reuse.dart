@@ -1,9 +1,10 @@
+import '../../../core/utils/label_match.dart';
 import '../../../core/utils/search_key.dart';
 import '../data/outfit_repository.dart';
 
-/// Whether two slot labels name the same position ("Giày", "giay ", "GIÀY").
-bool sameSlotLabel(String a, String b) =>
-    normalizeSearchKey(a) == normalizeSearchKey(b);
+/// Whether two slot labels name the same position ("Giày", "giay ", "GIÀY";
+/// "Đầm" and the category name "Váy/Đầm").
+bool sameSlotLabel(String a, String b) => sameLabel(a, b);
 
 /// The first empty slot named like [label], to fill instead of adding a
 /// second "Giày" row (UX2-02). Null when there is none.
@@ -55,11 +56,13 @@ SlotView? suggestedEmptySlot(
   SlotView? best;
   var bestLength = 0;
   for (final s in empty) {
-    final label = searchTokens(s.label).join(' ');
-    if (label.isEmpty || !text.contains(' $label ')) continue;
-    if (label.length > bestLength) {
-      best = s;
-      bestLength = label.length;
+    for (final alias in labelAliases(s.label)) {
+      final label = searchTokens(alias).join(' ');
+      if (label.isEmpty || !text.contains(' $label ')) continue;
+      if (label.length > bestLength) {
+        best = s;
+        bestLength = label.length;
+      }
     }
   }
   return best;

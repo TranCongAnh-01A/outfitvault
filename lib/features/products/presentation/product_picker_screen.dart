@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../../app/providers.dart';
 import '../../../app/theme/app_colors.dart';
 import '../../../core/utils/money.dart';
+import '../../../core/utils/label_match.dart';
 import '../../../core/utils/search_key.dart';
 import '../../../core/widgets/empty_state.dart';
 import '../../../core/widgets/media_image.dart';
@@ -43,9 +44,7 @@ class _ProductPickerScreenState extends ConsumerState<ProductPickerScreen> {
     final categoryId = label == null
         ? null
         : categories
-              .where(
-                (c) => normalizeSearchKey(c.name) == normalizeSearchKey(label),
-              )
+              .where((c) => sameLabel(c.name, label))
               .map((c) => c.id)
               .firstOrNull;
     return Scaffold(

@@ -209,10 +209,14 @@ class BackupArchiveReader {
         _compareVersions(m.minAppVersion, appVersion) > 0) {
       throw const RestoreException(RestoreFailure.needsAppUpdate, 'version');
     }
-    // Older schemas need a drift_schemas dump + migration test (LOCAL_RULE B);
-    // until such a version exists, anything other than the current schema is
-    // refused rather than guessed.
-    if (m.databaseSchemaVersion != currentSchemaVersion) {
+    // Older schemas need a drift_schemas dump + migration test (LOCAL_RULE B)
+    // and the same DDL as today (see AppDatabase.restorableSchemaVersions);
+    // anything else is refused rather than guessed. An accepted older file is
+    // migrated by AppDatabase when the restored dataset is opened.
+    if (m.databaseSchemaVersion != currentSchemaVersion &&
+        !AppDatabase.restorableSchemaVersions.contains(
+          m.databaseSchemaVersion,
+        )) {
       throw const RestoreException(RestoreFailure.unsupportedVersion, 'schema');
     }
   }
