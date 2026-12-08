@@ -94,3 +94,5 @@ Spec `docs/spec/outfitvault_spec_20261206.md` mục 4.2 bảng trường Product
 - **Lỗi có sẵn, không thuộc UX3-11:** màn chi tiết món, hàng "Đang dùng trong N bộ đồ" + nút "Gắn vào bộ đồ" (UX4-13, `product_detail_screen.dart:558`) tràn 4,1 px ở cỡ chữ 1.6 trên màn 360 dp (bắt được trong widget test). Nên làm riêng.
 - Chưa có cách chuyển hàng loạt món cũ sang danh mục mới; người dùng sửa từng món trong form.
 - "Nón" (cách gọi miền Nam) chưa khớp "Mũ"; nếu cần thì thêm vào tên danh mục, ví dụ "Mũ/Nón" (đổi tên mặc định cần thêm một bước migration).
+
+XONG: commit 11338be (code) + docs | schema 1→2 | data_revision: không đổi khi nâng cấp (tạm bỏ trigger danh mục trong transaction, tạo lại từ schema.drift; có test) | test: 388 pass | thử emulator: cài đè release lên dữ liệu thật, 9 danh mục, 12 bộ đồ · 32 món nguyên, trạng thái sao lưu giữ nguyên, gọn ở cỡ chữ 1.6 | Còn: ghi lệch spec 4.2; lỗi tràn có sẵn ở product_detail_screen.dart:558 cỡ chữ 1.6
