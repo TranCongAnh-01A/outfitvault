@@ -58,6 +58,8 @@
 | `log_20261207_ux4.md` | 2026-12-07 | Nhật ký phiên UX vòng 4 | [./log/log_20261207_ux4.md](./log/log_20261207_ux4.md) |
 | `outfitvault_ux_fix4_20261207.md` | 2026-12-07 | Kết quả sửa UX vòng 4 (UX4-01..11, 13; UX4-12 chờ máy thật), có thử tay | [./review/outfitvault_ux_fix4_20261207.md](./review/outfitvault_ux_fix4_20261207.md) |
 | `log_20261207_uxfix4.md` | 2026-12-07 | Nhật ký sửa UX vòng 4 | [./log/log_20261207_uxfix4.md](./log/log_20261207_uxfix4.md) |
+| `outfitvault_phone_fix_20261208.md` | 2026-12-08 | Sửa lỗi sau đợt thử điện thoại thật Xiaomi 14T (PH-01..10; PH-07 lệch chữ spec 7.6 đã duyệt; PH-08 một phần) | [./review/outfitvault_phone_fix_20261208.md](./review/outfitvault_phone_fix_20261208.md) |
+| `log_20261208_phonefix.md` | 2026-12-08 | Nhật ký phiên sửa lỗi máy thật | [./log/log_20261208_phonefix.md](./log/log_20261208_phonefix.md) |
 
 ## 4. Cấu trúc Thư mục Tổng quan
 > 💡 **Quy hoạch tài liệu:** mỗi loại tài liệu có thư mục riêng (xem `WORKING_RULES.md` mục 1.1).
@@ -88,6 +90,7 @@ docs/
 │   ├── log_20261207_uxfix2.md
 │   ├── log_20261207_uxfix3.md
 │   ├── log_20261207_uxfix4.md
+│   ├── log_20261208_phonefix.md
 │   ├── screens_phienB/
 │   ├── screens_phienC/
 │   └── TEMPLATE_log_YYYYMMDD.md
@@ -106,6 +109,7 @@ docs/
 │   ├── outfitvault_ux_fix2_20261207.md
 │   ├── outfitvault_ux_fix3_20261207.md
 │   ├── outfitvault_ux_fix4_20261207.md
+│   ├── outfitvault_phone_fix_20261208.md
 │   ├── outfitvault_ux_review_20261207.md
 │   ├── outfitvault_ux_review2_20261207.md
 │   ├── outfitvault_ux_review3_20261207.md

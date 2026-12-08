@@ -22,7 +22,7 @@
 - **Đặc tả là chuẩn:** [spec](./spec/outfitvault_spec_20261206.md) quyết định hành vi. Thấy sai, thiếu hoặc mâu thuẫn thì nhắn phiên chính, không tự đổi thiết kế.
 - **Phạm vi:** chỉ làm P0 (MVP, PR-01 → PR-08). Không tạo bảng, route, tab, nút cho tính năng P1/P2 khi chưa bắt đầu tính năng đó.
 - **Thư viện:**
-  - Dùng: flutter_riverpod, go_router, drift + sqlite3, image_picker, image, url_launcher, uuid, crypto, archive, path_provider, shared_preferences, flutter_localizations (thuộc Flutter SDK, kéo theo `intl`; thêm 2026-12-07 để chuỗi Material/Cupertino hiện tiếng Việt).
+  - Dùng: flutter_riverpod, go_router, drift + sqlite3, image_picker, image, url_launcher, uuid, crypto, archive, path_provider, shared_preferences, flutter_localizations (thuộc Flutter SDK, kéo theo `intl`; thêm 2026-12-07 để chuỗi Material/Cupertino hiện tiếng Việt). `image_picker_android` (vốn đi kèm image_picker, cùng phiên bản; khai trực tiếp 2026-12-08 chỉ để bật Photo Picker hệ thống, PH-08).
   - **Cấm:** SDK quảng cáo, analytics/telemetry/crash reporting gửi ra ngoài, Firebase, SDK AI, Google Drive REST API / Google Sign-In, WebView bắt buộc để mua hàng.
   - Thêm package mới ngoài danh sách: ghi lý do trong log và báo phiên chính.
 - **Database:**
