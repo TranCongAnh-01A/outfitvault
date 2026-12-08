@@ -3,6 +3,7 @@ package io.github.tranconganh01a.outfitvault
 import android.app.Activity
 import android.content.Intent
 import android.os.Bundle
+import android.widget.Toast
 import io.flutter.embedding.engine.plugins.FlutterPlugin
 import io.flutter.embedding.engine.plugins.activity.ActivityAware
 import io.flutter.embedding.engine.plugins.activity.ActivityPluginBinding
@@ -25,8 +26,12 @@ import java.util.UUID
  *    is ignored: Android hands the old share back and it is not a new event.
  *  - Nothing is created or opened here; Dart only gets the text and the id.
  *
- * Methods: takePending -> {draftId, text} or null. Native -> Dart hint:
- * onShare (no payload; Dart then calls takePending).
+ * Methods: takePending -> {draftId, text, subject?} or null;
+ * returnToSource {message?} -> null (PH-03: shows [message] as a toast and
+ * moves the task behind the app that shared, so the user lands back there).
+ * Native -> Dart hint: onShare (no payload; Dart then calls takePending).
+ * `subject` is EXTRA_SUBJECT or EXTRA_TITLE (Chrome puts the page title
+ * there, PH-05).
  * The text is untrusted: MIME and length are checked, nothing else is read.
  */
 class ShareIntentBridge :
@@ -41,7 +46,9 @@ class ShareIntentBridge :
         private const val KEY_CONSUMED = "outfitvault.share.consumed"
         private const val KEY_DRAFT_ID = "outfitvault.share.draftId"
         private const val KEY_TEXT = "outfitvault.share.text"
+        private const val KEY_SUBJECT = "outfitvault.share.subject"
         private const val MAX_TEXT = 20_000
+        private const val MAX_SUBJECT = 500
     }
 
     private var channel: MethodChannel? = null
@@ -91,6 +98,7 @@ class ShareIntentBridge :
         pending?.let {
             bundle.putString(KEY_DRAFT_ID, it["draftId"])
             bundle.putString(KEY_TEXT, it["text"])
+            bundle.putString(KEY_SUBJECT, it["subject"])
         }
     }
 
@@ -99,8 +107,9 @@ class ShareIntentBridge :
         if (bundle.getBoolean(KEY_CONSUMED, false)) launchIntentHandled = true
         val id = bundle.getString(KEY_DRAFT_ID)
         val text = bundle.getString(KEY_TEXT)
+        val subject = bundle.getString(KEY_SUBJECT)
         if (id != null && text != null && pending == null) {
-            pending = mapOf("draftId" to id, "text" to text)
+            pending = payload(id, text, subject)
         }
     }
 
@@ -132,8 +141,24 @@ class ShareIntentBridge :
         if (!type.equals("text/plain", ignoreCase = true)) return false
         val text = intent.getStringExtra(Intent.EXTRA_TEXT) ?: return false
         if (text.isBlank() || text.length > MAX_TEXT) return false
-        pending = mapOf("draftId" to UUID.randomUUID().toString(), "text" to text)
+        pending = payload(UUID.randomUUID().toString(), text, subjectOf(intent))
         return true
+    }
+
+    private fun payload(id: String, text: String, subject: String?): Map<String, String> =
+        if (subject == null) {
+            mapOf("draftId" to id, "text" to text)
+        } else {
+            mapOf("draftId" to id, "text" to text, "subject" to subject)
+        }
+
+    /** Page title sent along with the text, if any (untrusted, length-capped). */
+    private fun subjectOf(intent: Intent): String? {
+        for (key in arrayOf(Intent.EXTRA_SUBJECT, Intent.EXTRA_TITLE)) {
+            val v = intent.getCharSequenceExtra(key)?.toString()?.trim()
+            if (!v.isNullOrEmpty() && v.length <= MAX_SUBJECT) return v
+        }
+        return null
     }
 
     override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
@@ -143,6 +168,17 @@ class ShareIntentBridge :
                 val p = pending
                 pending = null
                 result.success(p)
+            }
+            "returnToSource" -> {
+                val a = activity
+                if (a != null) {
+                    val message = call.argument<String>("message")
+                    if (!message.isNullOrBlank()) {
+                        Toast.makeText(a.applicationContext, message, Toast.LENGTH_SHORT).show()
+                    }
+                    a.moveTaskToBack(true)
+                }
+                result.success(null)
             }
             else -> result.notImplemented()
         }

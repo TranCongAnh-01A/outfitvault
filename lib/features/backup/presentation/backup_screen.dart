@@ -74,8 +74,11 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
       await service.shareBackup();
       if (mounted) {
         _show(
-          'Đã mở bảng chia sẻ. Việc gửi xong hay chưa do ứng dụng bạn chọn '
-          'quyết định, nên OutfitVault chưa tính đây là đã sao lưu.',
+          // PH-10: the sheet says nothing back (sent, or closed), so the
+          // words do not claim either.
+          'Nếu bạn đã gửi file sao lưu đi, hãy kiểm tra nó ở nơi nhận. '
+          'OutfitVault không biết việc gửi có xong hay không, nên chưa tính '
+          'là đã sao lưu.',
         );
       }
     } on BackupException catch (e) {
@@ -236,6 +239,12 @@ class _Summary extends StatelessWidget {
       case BackupState.changedSinceBackup:
         last = 'Lần xuất gần nhất: ${formatLocal(status.marker!.exportedAt)}';
         state = 'Có thay đổi chưa sao lưu';
+      case BackupState.restoredUnchanged:
+        // PH-07: the file just restored from still holds all of this data.
+        last =
+            'Dữ liệu được khôi phục từ bản sao lưu tạo lúc '
+            '${formatLocal(status.restoredFrom!.backupCreatedAt)}';
+        state = 'Đã có trong file sao lưu đó, chưa có thay đổi mới';
     }
     return Card(
       child: Padding(
@@ -262,7 +271,9 @@ class _Summary extends StatelessWidget {
                 state,
                 style: theme.textTheme.bodyMedium?.copyWith(
                   fontWeight: FontWeight.w600,
-                  color: status.state == BackupState.upToDate
+                  color:
+                      status.state == BackupState.upToDate ||
+                          status.state == BackupState.restoredUnchanged
                       ? AppColors.light.success
                       : theme.colorScheme.error,
                 ),

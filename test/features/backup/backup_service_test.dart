@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:archive/archive_io.dart';
@@ -14,6 +15,7 @@ import 'package:outfitvault/features/backup/data/backup_service.dart';
 import 'package:outfitvault/features/backup/data/export_marker.dart';
 import 'package:outfitvault/features/backup/domain/backup_failure.dart';
 import 'package:outfitvault/features/backup/domain/backup_manifest.dart';
+import 'package:outfitvault/features/backup/domain/backup_reminder.dart';
 import 'package:path/path.dart' as p;
 
 import 'backup_test_support.dart';
@@ -389,6 +391,17 @@ void main() {
       },
     );
 
+    test('PH-10: chia sẻ lần nữa thì xoá file ZIP chia sẻ cũ', () async {
+      final a = await service.shareBackup();
+      final b = await service.shareBackup();
+      expect(a.zip.existsSync(), isFalse);
+      expect(b.zip.existsSync(), isTrue);
+      expect(
+        Directory(p.dirname(b.zip.path)).listSync().whereType<File>(),
+        hasLength(1),
+      );
+    });
+
     test('old shared files are removed after the TTL', () async {
       final a = await service.shareBackup();
       a.zip.setLastModifiedSync(
@@ -438,6 +451,51 @@ void main() {
         expect(it.current.status.state, BackupState.changedSinceBackup);
       },
     );
+
+    test(
+      'PH-07: vừa khôi phục, chưa sửa gì thì coi như đã có bản sao lưu',
+      () async {
+        final rev = await ds.db.currentRevision();
+        final created = DateTime.utc(2026, 12, 1, 8, 30);
+        File(ds.paths.restoreInfoFile(ds.datasetId)).writeAsStringSync(
+          jsonEncode({
+            'version': 1,
+            'backupCreatedAtUtc': created.toIso8601String(),
+            'backupDataRevision': rev,
+          }),
+        );
+        var o = await service.loadOverview();
+        expect(o.status.state, BackupState.restoredUnchanged);
+        expect(o.status.restoredFrom!.backupCreatedAt, created);
+        expect(o.status.marker, isNull);
+        expect(
+          shouldRemindBackup(
+            status: o.status,
+            itemCount: 50,
+            now: DateTime.now(),
+          ),
+          isFalse,
+        );
+
+        // Changed after the restore: no backup holds it any more.
+        await ds.edit();
+        o = await service.loadOverview();
+        expect(o.status.state, BackupState.neverBackedUp);
+
+        // An export from this device wins over the restore origin.
+        await service.exportWithPicker();
+        o = await service.loadOverview();
+        expect(o.status.state, BackupState.upToDate);
+      },
+    );
+
+    test('PH-07: restore_info hỏng thì vẫn báo chưa sao lưu', () async {
+      File(
+        ds.paths.restoreInfoFile(ds.datasetId),
+      ).writeAsStringSync('{"backupDataRevision": "x"}');
+      final o = await service.loadOverview();
+      expect(o.status.state, BackupState.neverBackedUp);
+    });
 
     test('a corrupt marker reads as never backed up', () async {
       File(ds.paths.exportMarkerFile(ds.datasetId)).writeAsStringSync('{bad');

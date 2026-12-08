@@ -21,21 +21,26 @@ List<Uri> extractHttpUrls(String text) {
   return out;
 }
 
-/// Lead-in words shops put before the product name ("Xem …", "Check out …").
+/// Lead-in words shops put before the product name ("Xem …", "Check out …",
+/// "Cơ hội sở hữu …" — PH-04).
 final _leadIn = RegExp(
-  r'^(xem|check out|mua|săn ngay|deal hot)[:\s]+',
+  r'^(cơ hội sở hữu|xem|check out|mua|săn ngay|deal hot)[:\s]+',
   caseSensitive: false,
   unicode: true,
 );
 
 /// Where the shop's sales sentence starts after the name: "… với giá ₫129.000.
-/// Mua ngay trên Shopee!", "… for ₫129.000. Get it on Shopee now!".
+/// Mua ngay trên Shopee!", "… với giá chỉ 181.640₫!" (PH-04), "… for
+/// ₫129.000. Get it on Shopee now!".
 final _salesTail = RegExp(
-  r'(\s+(với giá|giá chỉ|giá|for|at)\s*[₫đ]?\s*\d.*$)|'
+  r'(\s+(với giá(\s+chỉ)?|giá chỉ|giá|for|at)\s*[₫đ]?\s*\d.*$)|'
   r'(\s*[.!]?\s*(mua ngay|get it|shop now|buy now)\b.*$)',
   caseSensitive: false,
   unicode: true,
 );
+
+/// Longest name suggested from shared words (PH-04: 80 cut real names).
+const sharedNameMaxLength = 150;
 
 /// The words shared along with the link (often the product name), without
 /// the links themselves: offered as a name suggestion (UX2-19). Shop phrases
@@ -46,7 +51,9 @@ String? sharedTextName(String text) {
   rest = rest.replaceFirst(_salesTail, '');
   rest = rest.trim().replaceFirst(RegExp(r'[\s.,;:!\-–|]+$'), '').trim();
   if (!RegExp(r'\p{L}', unicode: true).hasMatch(rest)) return null;
-  final name = clipAtWord(rest, 80);
+  // PH-04: shop names run long; keep the whole name, only very long text is
+  // cut (at a word).
+  final name = clipAtWord(rest, sharedNameMaxLength);
   return name.isEmpty ? null : name;
 }
 

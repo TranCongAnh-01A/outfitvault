@@ -1,7 +1,9 @@
 import 'dart:io';
 import 'dart:isolate';
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
+import 'package:flutter/foundation.dart';
 import 'package:image/image.dart' as img;
 import 'package:path/path.dart' as p;
 
@@ -71,6 +73,23 @@ class Framing {
 
 const _maxEdge = 2048;
 const _minEdge = 600;
+
+/// PH-09: longest edge the source needs to be decoded at so that
+/// [renderFraming] still produces its full output size for [framing]. A
+/// 4000x3000 photo shown whole in the frame only needs ~2048 px; decoding it
+/// at that size (natively) instead of in full (in Dart) is what made "Dùng
+/// ảnh này" take seconds. Zooming in needs more source pixels, up to the
+/// original. [imageAspect] is width / height of the upright picture.
+int decodeLongEdge(double imageAspect, Framing framing, double frameAspect) {
+  final unit = framing.place(imageAspect, frameAspect, 1);
+  final longPerWidth = math.max(1, 1 / frameAspect);
+  final outWidth = _maxEdge / longPerWidth;
+  // Source pixels across the picture's width so that one source pixel maps
+  // to at least one output pixel.
+  final width = outWidth * unit.width / frameAspect;
+  final long = imageAspect >= 1 ? width : width / imageAspect;
+  return long.ceil() + 2;
+}
 
 /// Draws [source] into a frame of [frameAspect] (width / height) as described
 /// by [framing]; uncovered parts are white.
@@ -176,22 +195,60 @@ void pruneFramedTemp(
   }
 }
 
+/// Which decoder the last [writeFramedImage] used (tests): true = native.
+@visibleForTesting
+bool? debugLastFramingWasNative;
+
 /// Writes the framed picture to a new temporary JPEG and returns its path; the
 /// original file is not touched. Returns null when [sourcePath] cannot be
-/// decoded. Runs on a worker isolate. Older framed files left in [outputDir]
-/// by earlier picks are removed first ([pruneFramedTemp]).
+/// decoded. Older framed files left in [outputDir] by earlier picks are
+/// removed first ([pruneFramedTemp]).
+///
+/// PH-09: with [imageAspect] (the upright picture's width / height, known
+/// from the preview) the picture is first decoded natively at the size the
+/// output needs ([decodeLongEdge]); the engine's decoder applies the EXIF
+/// rotation like the preview does. Only drawing and JPEG encoding run in
+/// Dart, on a worker isolate. Without it, or if the native decode fails, the
+/// whole picture is decoded in Dart on the worker isolate (slow but sure).
 Future<String?> writeFramedImage({
   required String sourcePath,
   required Framing framing,
   required double frameAspect,
   required Directory outputDir,
-}) {
+  double? imageAspect,
+}) async {
   outputDir.createSync(recursive: true);
   pruneFramedTemp(outputDir);
   final target = p.join(
     outputDir.path,
     'framed_${DateTime.now().microsecondsSinceEpoch}.jpg',
   );
+  if (imageAspect != null && imageAspect > 0) {
+    final pixels = await _decodeScaled(
+      sourcePath,
+      decodeLongEdge(imageAspect, framing, frameAspect),
+    );
+    if (pixels != null) {
+      debugLastFramingWasNative = true;
+      final (:width, :height, :rgba) = pixels;
+      return Isolate.run<String?>(() {
+        final source = img.Image.fromBytes(
+          width: width,
+          height: height,
+          bytes: rgba.buffer,
+          bytesOffset: rgba.offsetInBytes,
+          numChannels: 4,
+          order: img.ChannelOrder.rgba,
+        );
+        final out = renderFraming(source, framing, frameAspect);
+        File(
+          target,
+        ).writeAsBytesSync(img.encodeJpg(out, quality: 92), flush: true);
+        return target;
+      });
+    }
+  }
+  debugLastFramingWasNative = false;
   return Isolate.run<String?>(() {
     final img.Image? decoded;
     try {
@@ -205,4 +262,39 @@ Future<String?> writeFramedImage({
     File(target).writeAsBytesSync(img.encodeJpg(out, quality: 92), flush: true);
     return target;
   });
+}
+
+/// Decodes [path] with the engine's image decoder, fitted inside a
+/// [longEdge] square (never enlarged), as straight RGBA. Null on failure.
+Future<({int width, int height, ByteData rgba})?> _decodeScaled(
+  String path,
+  int longEdge,
+) async {
+  ui.Codec? codec;
+  ui.Image? image;
+  try {
+    final buffer = await ui.ImmutableBuffer.fromFilePath(path);
+    codec = await ui.instantiateImageCodecWithSize(
+      buffer,
+      getTargetSize: (w, h) {
+        final scale = math.min(1.0, longEdge / math.max(w, h));
+        if (scale >= 1) return ui.TargetImageSize(width: w, height: h);
+        return ui.TargetImageSize(
+          width: math.max(1, (w * scale).round()),
+          height: math.max(1, (h * scale).round()),
+        );
+      },
+    );
+    image = (await codec.getNextFrame()).image;
+    final data = await image.toByteData(
+      format: ui.ImageByteFormat.rawStraightRgba,
+    );
+    if (data == null) return null;
+    return (width: image.width, height: image.height, rgba: data);
+  } on Object {
+    return null;
+  } finally {
+    image?.dispose();
+    codec?.dispose();
+  }
 }
