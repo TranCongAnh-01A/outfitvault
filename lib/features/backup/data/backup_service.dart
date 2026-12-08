@@ -135,13 +135,20 @@ class BackupService {
         .getSingle();
     final revision = await db.currentRevision();
     final marker = await markers.read(datasetId);
+    final origin = marker == null
+        ? await readRestoreOrigin(paths, datasetId)
+        : null;
     return BackupOverview(
       outfits: row.read<int>('o'),
       products: row.read<int>('p'),
       images: row.read<int>('m'),
       mediaBytes: row.read<int>('b'),
       revision: revision,
-      status: BackupStatus.evaluate(marker: marker, currentRevision: revision),
+      status: BackupStatus.evaluate(
+        marker: marker,
+        currentRevision: revision,
+        restoredFrom: origin,
+      ),
     );
   }
 
@@ -247,6 +254,9 @@ class BackupService {
     }
     _acquire();
     try {
+      // PH-10: each share used to leave its own ZIP for 24 hours. A new
+      // share means the earlier sheet is closed, so its file goes now.
+      _clearShareFolder();
       final artifact = await _build(forShare: true);
       try {
         await launcher.shareFile(artifact.zip.path, 'application/zip');
@@ -257,6 +267,14 @@ class BackupService {
       return artifact;
     } finally {
       mutex.release();
+    }
+  }
+
+  void _clearShareFolder() {
+    final share = Directory(_shareDir);
+    if (!share.existsSync()) return;
+    for (final e in share.listSync()) {
+      if (e is File) _deleteQuietly(e);
     }
   }
 

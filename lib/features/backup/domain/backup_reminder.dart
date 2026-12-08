@@ -22,6 +22,7 @@ bool shouldRemindBackup({
   if (snoozedUntil != null && now.isBefore(snoozedUntil)) return false;
   switch (status.state) {
     case BackupState.upToDate:
+    case BackupState.restoredUnchanged:
       return false;
     case BackupState.neverBackedUp:
       return itemCount >= backupReminderMinItems;

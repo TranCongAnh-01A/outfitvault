@@ -27,7 +27,19 @@ class _FakeShare extends ShareBridge {
     _pending = p;
     onShare?.call();
   }
+
+  /// Messages passed to [returnToSource] (PH-03), in order.
+  final returned = <String?>[];
+
+  @override
+  Future<void> returnToSource({String? message}) async => returned.add(message);
 }
+
+_FakeShare _bridge(WidgetTester tester) =>
+    ProviderScope.containerOf(
+          tester.element(find.byType(Scaffold).first),
+        ).read(shareBridgeProvider)
+        as _FakeShare;
 
 void main() {
   // T16: cold start opens the form with the link; nothing is saved before Save.
@@ -104,8 +116,13 @@ void main() {
       await settleReal(tester);
       expect(await tester.runAsync(() => f.count('products')), 2);
       expect(await tester.runAsync(() => f.count('slot_options')), 2);
-      expect(find.text('Đã lưu và gắn vào “Dự tiệc cưới”.'), findsOneWidget);
-      expect(find.text('Xem'), findsOneWidget);
+      // PH-03: opened by a share, the user goes back to the sharing app and
+      // is told there (toast), not with a SnackBar waiting in OutfitVault.
+      final bridge = _bridge(tester);
+      expect(bridge.returned, [
+        'Đã lưu vào OutfitVault, gắn vào “Dự tiệc cưới”.',
+      ]);
+      expect(find.text('Đã lưu và gắn vào “Dự tiệc cưới”.'), findsNothing);
     },
     shareBridge: _FakeShare(null),
     seed: (f) => seedOutfit(f, emptyShoes: true),
@@ -211,4 +228,61 @@ void main() {
     },
     shareBridge: _FakeShare(null),
   );
+
+  group('PH-03/PH-05: chia sẻ xong quay về app nguồn', () {
+    appTest(
+      'Back ở form mở từ chia sẻ cũng quay về app nguồn',
+      (t, f) async {
+        await settleReal(t);
+        await _bridge(t).warm(
+          const SharePayload(draftId: 'ph03-back', text: 'https://shop.vn/x'),
+        );
+        await t.pumpAndSettle();
+        expect(find.text('Thêm nhanh'), findsOneWidget);
+        await t.binding.handlePopRoute();
+        await t.pumpAndSettle();
+        expect(find.text('Thêm nhanh'), findsNothing);
+        expect(_bridge(t).returned, [null]);
+        expect(await t.runAsync(() => f.count('products')), 0);
+      },
+      shareBridge: _FakeShare(null),
+    );
+
+    appTest(
+      'Thêm nhanh mở từ nút trong app thì ở lại app như cũ',
+      (t, f) async {
+        await settleReal(t);
+        await t.tap(find.byTooltip('Thêm nhanh bằng link'));
+        await t.pumpAndSettle();
+        await t.enterText(find.byType(TextField).first, 'https://shop.vn/y');
+        await t.pump();
+        await t.tap(find.widgetWithText(FilledButton, 'Lưu'));
+        await settleReal(t);
+        expect(await t.runAsync(() => f.count('products')), 1);
+        expect(_bridge(t).returned, isEmpty);
+        expect(
+          find.text('Đã lưu vào thư viện, chưa gắn vào bộ đồ nào.'),
+          findsOneWidget,
+        );
+      },
+      shareBridge: _FakeShare(null),
+    );
+
+    appTest(
+      'Chrome: chỉ có link thì lấy tiêu đề trang làm tên gợi ý',
+      (t, f) async {
+        await settleReal(t);
+        await _bridge(t).warm(
+          const SharePayload(
+            draftId: 'ph05',
+            text: 'https://example.com/',
+            subject: 'Example Domain',
+          ),
+        );
+        await t.pumpAndSettle();
+        expect(find.text('Dùng tên: Example Domain'), findsOneWidget);
+      },
+      shareBridge: _FakeShare(null),
+    );
+  });
 }

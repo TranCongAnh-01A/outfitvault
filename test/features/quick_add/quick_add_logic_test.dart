@@ -191,4 +191,37 @@ void main() {
       expect(sharedTextPrice('Size 38 đẹp'), isNull);
     });
   });
+
+  group('PH-04: chuỗi Shopee thật (điện thoại thật)', () {
+    const real =
+        'Cơ hội sở hữu Áo khoác bò was chất liệu jean cotton áo khoác nam '
+        'thời trang thiết kế dày dặn nam tính - Chất jean cao cấp với giá '
+        'chỉ 181.640₫! Mua ngay trên Shopee! https://vn.shp.ee/3cUzPsY2';
+
+    test('bỏ "Cơ hội sở hữu", lấy đủ tên trước "với giá chỉ"', () {
+      expect(
+        sharedTextName(real),
+        'Áo khoác bò was chất liệu jean cotton áo khoác nam thời trang '
+        'thiết kế dày dặn nam tính - Chất jean cao cấp',
+      );
+    });
+
+    test('giá có ₫ đứng sau số', () {
+      expect(sharedTextPrice(real), 181640);
+    });
+
+    test('link rút gọn vn.shp.ee được lấy', () {
+      expect(
+        extractHttpUrls(real).single.toString(),
+        'https://vn.shp.ee/3cUzPsY2',
+      );
+    });
+
+    test('tên quá dài chỉ cắt ở ranh giới từ', () {
+      final long = 'Áo ${List.filled(60, 'dài').join(' ')} https://a.vn/x';
+      final name = sharedTextName(long)!;
+      expect(name.length, lessThanOrEqualTo(sharedNameMaxLength));
+      expect(name.endsWith('dài'), isTrue);
+    });
+  });
 }

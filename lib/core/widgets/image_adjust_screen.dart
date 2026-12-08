@@ -137,6 +137,8 @@ class _ImageAdjustScreenState extends State<ImageAdjustScreen> {
         sourcePath: widget.sourcePath,
         framing: _framing,
         frameAspect: widget.frameAspect,
+        // PH-09: lets the picture be decoded at the size the output needs.
+        imageAspect: _imageAspect,
         // Own sub-folder so pruning only ever touches files written here.
         outputDir: framedTempDir(),
       );

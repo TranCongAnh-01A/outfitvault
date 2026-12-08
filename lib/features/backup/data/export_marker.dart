@@ -34,18 +34,43 @@ enum BackupState {
 
   /// Marker revision differs: there are changes not in the last backup.
   changedSinceBackup,
+
+  /// PH-07: no marker, but the data was restored from a backup file and
+  /// nothing changed since, so that file still holds all of it.
+  restoredUnchanged,
+}
+
+/// PH-07: the backup a restored dataset came from (`restore_info.json`,
+/// written by restore). Not a marker: it says nothing about this device
+/// having exported anything (spec 7.6: a restored dataset has no marker).
+class RestoreOrigin {
+  const RestoreOrigin({required this.revision, required this.backupCreatedAt});
+
+  /// `data_revision` of the backup's snapshot.
+  final int revision;
+  final DateTime backupCreatedAt;
 }
 
 class BackupStatus {
-  const BackupStatus({required this.state, this.marker});
+  const BackupStatus({required this.state, this.marker, this.restoredFrom});
   final BackupState state;
   final ExportMarker? marker;
+
+  /// Set for [BackupState.restoredUnchanged].
+  final RestoreOrigin? restoredFrom;
 
   static BackupStatus evaluate({
     required ExportMarker? marker,
     required int currentRevision,
+    RestoreOrigin? restoredFrom,
   }) {
     if (marker == null) {
+      if (restoredFrom != null && restoredFrom.revision == currentRevision) {
+        return BackupStatus(
+          state: BackupState.restoredUnchanged,
+          restoredFrom: restoredFrom,
+        );
+      }
       return const BackupStatus(state: BackupState.neverBackedUp);
     }
     return BackupStatus(
@@ -102,5 +127,28 @@ class ExportMarkerStore {
       await raf.close();
     }
     await tmp.rename(target);
+  }
+}
+
+/// PH-07: reads `restore_info.json` of [datasetId]. Null when the dataset was
+/// not restored or the file is unreadable (then the usual "never backed up"
+/// applies, which is the safe side).
+Future<RestoreOrigin?> readRestoreOrigin(
+  DatasetPaths paths,
+  String datasetId,
+) async {
+  final file = File(paths.restoreInfoFile(datasetId));
+  try {
+    if (!await file.exists()) return null;
+    final json = jsonDecode(await file.readAsString());
+    if (json is! Map<String, Object?>) return null;
+    final revision = json['backupDataRevision'];
+    final at = DateTime.tryParse('${json['backupCreatedAtUtc']}');
+    if (revision is! int || revision < 0 || at == null) return null;
+    return RestoreOrigin(revision: revision, backupCreatedAt: at.toUtc());
+  } on FormatException {
+    return null;
+  } on FileSystemException {
+    return null;
   }
 }

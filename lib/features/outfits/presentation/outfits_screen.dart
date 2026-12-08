@@ -12,6 +12,39 @@ import '../../../core/widgets/image_adjust_screen.dart';
 import '../../../core/widgets/media_image.dart';
 import '../data/outfit_repository.dart';
 
+/// The Home "+" menu: new outfit or new item. PH-06: the button lives in the
+/// shell's Scaffold (see `AppShell`), the one that shows SnackBars, so a
+/// SnackBar lifts it instead of covering it.
+Future<void> showAddMenu(BuildContext context) async {
+  final choice = await showModalBottomSheet<String>(
+    context: context,
+    builder: (ctx) => SafeArea(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          ListTile(
+            leading: const Icon(Icons.checkroom_outlined),
+            title: const Text('Thêm bộ đồ'),
+            onTap: () => Navigator.pop(ctx, 'outfit'),
+          ),
+          ListTile(
+            leading: const Icon(Icons.add_shopping_cart_outlined),
+            title: const Text('Thêm món đồ'),
+            onTap: () => Navigator.pop(ctx, 'product'),
+          ),
+        ],
+      ),
+    ),
+  );
+  if (!context.mounted || choice == null) return;
+  if (choice == 'outfit') {
+    await context.push('/outfits/new');
+  } else {
+    final id = await context.push<String>('/products/new');
+    if (context.mounted && id != null) await context.push('/products/$id');
+  }
+}
+
 class OutfitsScreen extends ConsumerStatefulWidget {
   const OutfitsScreen({super.key});
 
@@ -22,46 +55,11 @@ class OutfitsScreen extends ConsumerStatefulWidget {
 class _OutfitsScreenState extends ConsumerState<OutfitsScreen> {
   bool _onlyFavorites = false;
 
-  Future<void> _showAddMenu() async {
-    final choice = await showModalBottomSheet<String>(
-      context: context,
-      builder: (ctx) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ListTile(
-              leading: const Icon(Icons.checkroom_outlined),
-              title: const Text('Thêm bộ đồ'),
-              onTap: () => Navigator.pop(ctx, 'outfit'),
-            ),
-            ListTile(
-              leading: const Icon(Icons.add_shopping_cart_outlined),
-              title: const Text('Thêm món đồ'),
-              onTap: () => Navigator.pop(ctx, 'product'),
-            ),
-          ],
-        ),
-      ),
-    );
-    if (!mounted || choice == null) return;
-    if (choice == 'outfit') {
-      await context.push('/outfits/new');
-    } else {
-      final id = await context.push<String>('/products/new');
-      if (mounted && id != null) await context.push('/products/$id');
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final outfits = ref.watch(outfitListProvider);
     return Scaffold(
       backgroundColor: Colors.transparent,
-      floatingActionButton: FloatingActionButton(
-        tooltip: 'Thêm',
-        onPressed: _showAddMenu,
-        child: const Icon(Icons.add),
-      ),
       body: outfits.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (_, _) => const EmptyState(

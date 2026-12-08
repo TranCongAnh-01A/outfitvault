@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../features/outfits/presentation/outfits_screen.dart';
 import 'providers.dart';
 
 class AppShell extends ConsumerWidget {
@@ -45,6 +46,15 @@ class AppShell extends ConsumerWidget {
         ],
       ),
       body: shell,
+      // PH-06: here, not in the Bộ đồ tab's own Scaffold: only this root
+      // Scaffold shows SnackBars, and only its button is lifted above them.
+      floatingActionButton: shell.currentIndex == 0
+          ? FloatingActionButton(
+              tooltip: 'Thêm',
+              onPressed: () => showAddMenu(context),
+              child: const Icon(Icons.add),
+            )
+          : null,
       bottomNavigationBar: NavigationBar(
         selectedIndex: shell.currentIndex,
         onDestinationSelected: (i) =>

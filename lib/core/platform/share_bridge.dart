@@ -3,10 +3,14 @@ import 'package:flutter/services.dart';
 /// One share event: text received through `ACTION_SEND text/plain`.
 /// [draftId] identifies this event (spec 4.6) and is the idempotency key.
 class SharePayload {
-  const SharePayload({required this.draftId, required this.text});
+  const SharePayload({required this.draftId, required this.text, this.subject});
 
   final String draftId;
   final String text;
+
+  /// `EXTRA_SUBJECT` / `EXTRA_TITLE` sent with the text (Chrome puts the page
+  /// title there, PH-05). Untrusted, may be null.
+  final String? subject;
 }
 
 /// Dart side of the share bridge (channel `outfitvault/share`, implemented by
@@ -29,11 +33,29 @@ class ShareBridge {
       final id = raw['draftId'];
       final text = raw['text'];
       if (id == null || id.isEmpty || text == null) return null;
-      return SharePayload(draftId: id, text: text);
+      final subject = raw['subject']?.trim();
+      return SharePayload(
+        draftId: id,
+        text: text,
+        subject: subject == null || subject.isEmpty ? null : subject,
+      );
     } on MissingPluginException {
       return null;
     } on PlatformException {
       return null;
+    }
+  }
+
+  /// PH-03: after a Quick Add opened by a share is saved or left, shows
+  /// [message] as a short system toast and moves the app behind the app that
+  /// shared, so the user is back where they were. Best effort.
+  Future<void> returnToSource({String? message}) async {
+    try {
+      await _channel.invokeMethod<void>('returnToSource', {'message': message});
+    } on MissingPluginException {
+      // Tests / no activity: nothing to do.
+    } on PlatformException {
+      // Stay in the app.
     }
   }
 
