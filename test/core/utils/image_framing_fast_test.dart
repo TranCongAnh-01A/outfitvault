@@ -113,4 +113,81 @@ void main() {
       expect(fast.width, slow.width);
     });
   });
+
+  testWidgets('PH-09: phóng to và kéo lệch cho ra cùng khung với đường cũ', (
+    tester,
+  ) async {
+    await tester.runAsync(() async {
+      final dir = Directory.systemTemp.createTempSync('framing_fast2');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      // 600x400 picture: left third red, middle white-ish green, right blue.
+      final pic = img.Image(width: 600, height: 400);
+      img.fillRect(
+        pic,
+        x1: 0,
+        y1: 0,
+        x2: 199,
+        y2: 399,
+        color: img.ColorRgb8(220, 0, 0),
+      );
+      img.fillRect(
+        pic,
+        x1: 200,
+        y1: 0,
+        x2: 399,
+        y2: 399,
+        color: img.ColorRgb8(0, 200, 0),
+      );
+      img.fillRect(
+        pic,
+        x1: 400,
+        y1: 0,
+        x2: 599,
+        y2: 399,
+        color: img.ColorRgb8(0, 0, 220),
+      );
+      final source = File(p.join(dir.path, 'bands.png'))
+        ..writeAsBytesSync(img.encodePng(pic));
+      const framing = Framing(zoom: 1.8, dx: 0.15, dy: -0.05);
+
+      Future<img.Image> run({double? aspect}) async {
+        final path = await writeFramedImage(
+          sourcePath: source.path,
+          framing: framing,
+          frameAspect: 1,
+          outputDir: dir,
+          imageAspect: aspect,
+        );
+        return img.decodeJpg(File(path!).readAsBytesSync())!;
+      }
+
+      String kind(img.Image im, double fx, double fy) {
+        final px = im.getPixel(
+          (fx * (im.width - 1)).round(),
+          (fy * (im.height - 1)).round(),
+        );
+        if (px.r > 200 && px.g > 200 && px.b > 200) return 'white';
+        if (px.r > 150) return 'red';
+        if (px.g > 150) return 'green';
+        if (px.b > 150) return 'blue';
+        return '?';
+      }
+
+      final slow = await run();
+      final fast = await run(aspect: 600 / 400);
+      expect(debugLastFramingWasNative, isTrue);
+      expect(fast.width, slow.width);
+      expect(fast.height, slow.height);
+      var differ = 0;
+      for (var i = 1; i < 10; i++) {
+        for (var j = 1; j < 10; j++) {
+          if (kind(slow, i / 10, j / 10) != kind(fast, i / 10, j / 10)) {
+            differ++;
+          }
+        }
+      }
+      // Only points right on a colour edge may differ.
+      expect(differ, lessThanOrEqualTo(3));
+    });
+  });
 }
